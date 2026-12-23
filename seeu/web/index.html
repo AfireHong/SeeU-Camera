@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="preload"
+      href="/InterVariable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/invar.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/theme.js"></script>
+    <title>SeeU</title>
+  </head>
+  <body>
+    <div id="boot">
+      <img src="/icon.svg" alt="SeeU" />
+      <p id="loading">连接设备…</p>
+    </div>
+    <section id="pair" hidden>
+      <form id="pairForm" class="sheet">
+        <div class="brand"><img src="/icon.svg" alt="" />SeeU</div>
+        <h1>配对这台设备</h1>
+        <label
+          >一次性配对码<input
+            name="code"
+            autocomplete="one-time-code"
+            placeholder="XXXXX-XXXXX"
+            required
+            maxlength="16"
+            spellcheck="false"
+            autocapitalize="characters"
+        /></label>
+        <button class="primary" type="submit">配对</button>
+        <small>已配对的设备可在「设备 → 添加设备」生成新码。</small>
+        <p class="err" role="alert"></p>
+      </form>
+    </section>
+    <div id="app" hidden>
+      <header id="side">
+        <div class="brandline">
+          <a class="brand" href="#live" aria-label="SeeU 首页"
+            ><img src="/icon.svg" alt="" /><span>SeeU</span></a
+          >
+          <button
+            data-collapse
+            data-icon="panel"
+            class="icon"
+            aria-controls="side"
+            aria-label="收起侧栏"
+          ></button>
+        </div>
+        <button
+          class="finder"
+          aria-label="查找操作"
+          data-command
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Meta+K Control+K"
+          data-icon="search"
+        >
+          <span>查找操作</span><kbd data-combo="K"></kbd>
+        </button>
+        <nav aria-label="主导航">
+          <div class="selection" aria-hidden="true"></div>
+          <a href="#live" aria-label="实时" data-icon="live"
+            ><span>实时</span></a
+          >
+          <a href="#history" aria-label="足迹" data-icon="history"
+            ><span>足迹</span></a
+          >
+          <a href="#device" aria-label="设备" data-icon="device"
+            ><span>设备</span></a
+          >
+        </nav>
+        <div class="quick">
+          <h2>快捷操作</h2>
+          <button data-act="favorites" aria-label="收藏的动态" data-icon="star">
+            <span>收藏的动态</span>
+          </button>
+          <button data-act="zones" aria-label="关注区域" data-icon="zone">
+            <span>关注区域</span>
+          </button>
+          <button data-act="quiet" aria-label="隐私时段" data-icon="lock">
+            <span>隐私时段</span>
+          </button>
+        </div>
+        <a class="connection" aria-label="查看设备状态" href="#device">
+          <span class="device-mark" data-icon="server"
+            ><i class="dot"></i
+          ></span>
+          <span id="board">ROCK 2A</span>
+          <span id="sample" hidden>演示</span>
+        </a>
+        <div class="prefs">
+          <div class="looks" role="group" data-roving aria-label="外观">
+            <button
+              class="icon"
+              data-icon="system"
+              data-look="system"
+              aria-label="跟随系统"
+            ></button>
+            <button
+              class="icon"
+              data-icon="sun"
+              data-look="light"
+              aria-label="浅色"
+            ></button>
+            <button
+              class="icon"
+              data-icon="moon"
+              data-look="dark"
+              aria-label="深色"
+            ></button>
+          </div>
+          <button
+            class="icon"
+            data-command
+            data-icon="keyboard"
+            aria-label="快捷键与操作"
+          ></button>
+        </div>
+      </header>
+      <main id="main">
+        <div id="offline" role="status" hidden>连接中断，正在重试…</div>
+        <section id="live" hidden>
+          <div class="heading">
+            <div class="row title">
+              <h1 id="room"></h1>
+              <button
+                data-act="renameRoom"
+                data-icon="edit"
+                aria-label="更改相机名称"
+                class="icon muted"
+              ></button>
+            </div>
+            <div class="row">
+              <span id="countdown"></span
+              ><button data-act="power" id="power"></button>
+            </div>
+          </div>
+          <div class="dashboard">
+            <div class="focus">
+              <div class="viewer panel" id="viewer">
+                <div class="picture" id="pic">
+                  <img id="feed" alt="" />
+                  <canvas id="overlay" aria-hidden="true"></canvas>
+                  <div id="hud">
+                    <span id="badge"></span><span id="recording" hidden></span
+                    ><time id="clock"></time>
+                  </div>
+                  <div id="veil">
+                    <svg
+                      viewBox="0 0 180 95"
+                      width="155"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M15 28V18q0-8 8-8h13m108 0h13q8 0 8 8v10M15 68v10q0 8 8 8h13m108 0h13q8 0 8-8V68"
+                        stroke-width="1.5"
+                        opacity=".36"
+                      />
+                      <path
+                        d="M48 37q42 44 84 0M63 50l-6 9m21-2-3 10m27-10 3 10m12-17 6 9"
+                        stroke-width="4"
+                      />
+                    </svg>
+                    <strong id="veilTitle">镜头已关闭</strong>
+                    <span id="veilNote"></span>
+                  </div>
+                </div>
+                <div
+                  class="transport"
+                  role="toolbar"
+                  data-roving
+                  aria-label="画面工具"
+                >
+                  <span id="quality"></span>
+                  <div class="row">
+                    <button
+                      data-act="boxes"
+                      data-icon="scan"
+                      aria-label="显示识别框"
+                      class="icon"
+                    ></button>
+                    <button
+                      data-act="zones"
+                      data-icon="zone"
+                      aria-label="关注区域"
+                      class="icon"
+                    ></button>
+                    <button
+                      class="icon"
+                      data-act="zoom"
+                      data-icon="zoom"
+                      aria-label="缩放画面"
+                    ></button>
+                    <button
+                      class="icon"
+                      data-act="record"
+                      data-icon="record"
+                      aria-label="录制到本机"
+                    ></button>
+                    <button
+                      data-act="snap"
+                      data-icon="camera"
+                      aria-label="保存快照"
+                      class="icon"
+                    ></button>
+                    <button
+                      data-act="full"
+                      data-icon="expand"
+                      aria-label="切换全屏"
+                      class="icon"
+                    ></button>
+                  </div>
+                </div>
+              </div>
+              <div id="shortcuts" class="panel" hidden></div>
+              <div class="trend panel">
+                <div class="row between">
+                  <h2>近 90 秒</h2>
+                  <div id="counts" class="row"></div>
+                </div>
+                <canvas id="trend" aria-label="画面中目标数量变化"></canvas>
+                <div class="axis">
+                  <span>−90s</span><span>−60s</span><span>−30s</span
+                  ><span>现在</span>
+                </div>
+              </div>
+            </div>
+            <aside>
+              <div id="today" class="panel" hidden></div>
+              <div class="panel targets">
+                <div class="row between">
+                  <h2>画面中</h2>
+                  <span id="num"></span>
+                </div>
+                <div id="tracks"></div>
+              </div>
+              <div class="panel recent">
+                <div class="row between">
+                  <h2>最近动态</h2>
+                  <button data-act="history" class="text">
+                    全部<span data-icon="right"></span>
+                  </button>
+                </div>
+                <div id="recent"></div>
+              </div>
+            </aside>
+          </div>
+          <button id="telemetry" data-act="device"></button>
+        </section>
+        <section id="history" hidden>
+          <div class="heading">
+            <h1>足迹</h1>
+            <div class="row">
+              <button data-act="export" data-icon="download">导出</button
+              ><button data-act="clear" data-icon="trash">清空</button>
+            </div>
+          </div>
+          <div class="history-grid">
+            <div class="panel calendar">
+              <div class="row between dates">
+                <button
+                  data-act="prev"
+                  class="icon"
+                  data-icon="left"
+                  aria-label="前一天"
+                ></button>
+                <input type="date" aria-label="日期" id="date" />
+                <button
+                  data-act="next"
+                  class="icon"
+                  data-icon="right"
+                  aria-label="后一天"
+                ></button>
+              </div>
+              <div class="row between">
+                <h2 id="daily"></h2>
+                <button class="text" id="hour" data-act="hourChoice"></button>
+              </div>
+              <div
+                id="hours"
+                role="group"
+                data-roving
+                aria-label="每小时动态"
+              ></div>
+              <div class="axis">
+                <span>00</span><span>06</span><span>12</span><span>18</span
+                ><span>24</span>
+              </div>
+              <div id="daySummary"></div>
+              <div id="highlights"></div>
+            </div>
+            <div class="log panel">
+              <div class="toolbar">
+                <div
+                  id="filters"
+                  class="row"
+                  role="group"
+                  data-roving
+                  aria-label="筛选动态"
+                ></div>
+                <div class="search" role="search">
+                  <span data-icon="search"></span
+                  ><input
+                    type="search"
+                    id="search"
+                    aria-label="搜索名字或区域"
+                    placeholder="名字或区域"
+                    maxlength="32"
+                  />
+                </div>
+              </div>
+              <div id="results"></div>
+              <button data-act="more" id="more" hidden>加载更多</button>
+            </div>
+          </div>
+        </section>
+        <section id="device" hidden>
+          <div class="heading">
+            <h1>设备</h1>
+            <a
+              id="version"
+              href="/notices.txt"
+              target="_blank"
+              rel="noopener"
+              title="开源许可"
+            ></a>
+          </div>
+          <div class="device-grid">
+            <div class="column">
+              <section class="panel">
+                <div class="row between">
+                  <h2>ROCK 2A</h2>
+                  <span class="tag" id="systemTag"></span>
+                </div>
+                <div id="metrics"></div>
+              </section>
+              <section class="panel">
+                <h2>识别档案</h2>
+                <div id="profiles"></div>
+              </section>
+            </div>
+            <div class="column">
+              <section class="panel">
+                <h2>相机</h2>
+                <div id="settings"></div>
+              </section>
+              <section class="panel">
+                <h2>隐私与存储</h2>
+                <div id="privacy"></div>
+              </section>
+              <section class="panel local-look">
+                <h2>本机外观</h2>
+                <div class="looks" role="group" data-roving aria-label="外观">
+                  <button
+                    class="look-label"
+                    data-icon="system"
+                    data-look="system"
+                    aria-label="跟随系统"
+                  >
+                    自动
+                  </button>
+                  <button
+                    class="look-label"
+                    data-icon="sun"
+                    data-look="light"
+                    aria-label="浅色"
+                  >
+                    浅色
+                  </button>
+                  <button
+                    class="look-label"
+                    data-icon="moon"
+                    data-look="dark"
+                    aria-label="深色"
+                  >
+                    深色
+                  </button>
+                </div>
+              </section>
+              <section class="panel" id="connections">
+                <h2>访问管理</h2>
+                <div id="access"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <dialog id="commands" aria-label="查找操作">
+      <div class="command-field" data-icon="search">
+        <input
+          type="text"
+          role="combobox"
+          autocomplete="off"
+          spellcheck="false"
+          id="command-search"
+          aria-label="查找操作或搜索足迹"
+          aria-controls="command-list"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          maxlength="32"
+          placeholder="查找操作或搜索足迹…"
+          autofocus
+        />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="command-list" role="listbox" aria-label="操作"></div>
+      <div class="command-foot">
+        <span data-icon="up"></span><span data-icon="down"></span>选择<span
+          data-icon="back"
+        ></span
+        >打开
+      </div>
+    </dialog>
+    <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

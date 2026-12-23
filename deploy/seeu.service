@@ -1,0 +1,48 @@
+[Unit]
+Description=SeeU local camera console
+After=local-fs.target network.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=seeu
+Group=seeu
+SupplementaryGroups=video
+WorkingDirectory=/opt/seeu/current
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=OMP_NUM_THREADS=2
+Environment=SEEU_DATA=/var/lib/seeu
+Environment=XDG_CACHE_HOME=/var/cache/seeu
+ExecStart=/usr/bin/python3 -m seeu --host 0.0.0.0 --port 8890
+StateDirectory=seeu
+StateDirectoryMode=0700
+CacheDirectory=seeu
+CacheDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+DevicePolicy=closed
+DeviceAllow=char-video4linux rw
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+Nice=5
+CPUQuota=200%
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=96
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=8
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,95 @@
+/* Generated from AFK-surf/invar-component@6579c914fa1b82d5ce5e5d12a4b93de29bef3b5b by scripts/import_invar.py. See notices.txt. */
+:root {
+  --canvas: #ffffff;
+  --sheet: #ffffff;
+  --floating: #ffffff;
+  --menu: #ffffff;
+  --well: #f6f6f6;
+  --sidebar: #efefef;
+  --pill: #efefef;
+  --pill-on-well: #e8e8e8;
+  --ink: #252525;
+  --ink2: #5b5b5b;
+  --ink3: #808080;
+  --rule: #e2e2e2;
+  --rim: #00000016;
+  --cta: #0d0d0d;
+  --on-cta: #ffffff;
+  --accent: #0e87ff;
+  --accent-fill: #0e87ff;
+  --danger: #c7272c;
+  --positive: #008636;
+  --press: #0000000f;
+  --hover: #00000008;
+  --scrim: #0000004d;
+}
+:root[data-mode="dark"] {
+  --canvas: #121212;
+  --sheet: #1c1c1c;
+  --floating: #262626;
+  --menu: #292929;
+  --well: #2c2c2c;
+  --sidebar: #090909;
+  --pill: #323232;
+  --pill-on-well: #3c3c3c;
+  --ink: #f8f8f8;
+  --ink2: #b7b7b7;
+  --ink3: #8a8a8a;
+  --rule: #222222;
+  --rim: #ffffff1a;
+  --cta: #f5f5f5;
+  --on-cta: #0f0f0f;
+  --accent: #4ea1ff;
+  --accent-fill: #0e87ff;
+  --danger: #ffa39e;
+  --positive: #7ad28d;
+  --press: #ffffff14;
+  --hover: #ffffff0a;
+  --scrim: #00000080;
+}
+@media (max-width: 739px) {
+:root {
+  --canvas: #ffffff;
+  --floating: #ffffff;
+  --menu: #f9f9f9;
+  --sheet: #ffffff;
+  --well: #f2f2f2;
+  --pill: #f2f2f2;
+  --pill-on-well: #e7e7e7;
+  --ink: #0d0d0d;
+  --ink2: #6b6b6b;
+  --ink3: #a3a3a3;
+  --rule: #f2f2f2;
+  --accent: #0e87ff;
+  --accent-fill: #0e87ff;
+  --cta: #0e87ff;
+  --on-cta: #ffffff;
+  --danger: #df3639;
+  --positive: #33bb5b;
+  --press: #0000000f;
+  --rim: #ffffff;
+  --scrim: #0000004d;
+}
+:root[data-mode="dark"] {
+  --canvas: #0f0f0f;
+  --floating: #212121;
+  --menu: #262626;
+  --sheet: #1a1a1a;
+  --well: #2c2c2e;
+  --pill: #363638;
+  --pill-on-well: #424245;
+  --ink: #f5f5f5;
+  --ink2: #bababa;
+  --ink3: #808080;
+  --rule: #262626;
+  --accent: #4ea1ff;
+  --accent-fill: #0e87ff;
+  --cta: #0e87ff;
+  --on-cta: #ffffff;
+  --danger: #ff6361;
+  --positive: #33bb5b;
+  --press: #ffffff14;
+  --rim: #ffffff14;
+  --scrim: #00000080;
+}
+}

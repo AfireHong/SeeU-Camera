@@ -1,0 +1,21 @@
+#!/bin/sh
+# Root-only maintenance. Pairing never starts the camera.
+set -eu
+[ "$(id -u)" -eq 0 ] || { echo 'Run via sudo' >&2; exit 1; }
+cd /opt/seeu/current
+case "${1:-}" in
+  pair)
+    exec runuser -u seeu -- /usr/bin/python3 -B -m seeu --data /var/lib/seeu --pair --ttl "${2:-600}"
+    ;;
+  off)
+    # Every process starts with a closed shutter, including after a crash.
+    exec systemctl restart seeu.service
+    ;;
+  status)
+    systemctl --no-pager status seeu.service
+    ;;
+  *)
+    echo 'Usage: seeuctl pair [600|86400|172800] | off | status' >&2
+    exit 2
+    ;;
+esac

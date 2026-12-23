@@ -1,37 +1,44 @@
 # SeeU
 
-**把 ROCK 2A 和一只 USB 摄像头变成家庭摄像机。** 在手机或电脑上看直播，按名字、时间和区域回看人和宠物的活动记录。采集、识别和存储都在开发板上完成。
+**English** · [简体中文](README.zh-CN.md)
 
-想知道猫什么时候上了沙发？把沙发框成关注区域，选择「猫」，将停留阈值设为 30 秒。下次打开「足迹」搜索「沙发」，就能查到进入、停留和离开的时间。
+**Turn a USB webcam and a low-cost ROCK 2A into a home camera that works offline.** SeeU streams video, detects people, cats, and dogs, and keeps an activity log on the board. Open it in a browser on your local network. No cloud account or subscription is required.
 
-[运行演示](#运行演示) · [安装到开发板](#安装到开发板) · [日常使用](#日常使用) · [数据与隐私](#数据与隐私) · [开发与验证](#开发与验证) · [开源许可](#开源许可)
+[Why SeeU](#why-seeu) · [Try the demo](#try-the-demo) · [Install on a ROCK 2A](#install-on-a-rock-2a) · [Everyday use](#everyday-use) · [Data and privacy](#data-and-privacy) · [Development](#development) · [License](#license)
 
-![SeeU 桌面端实时页面，演示猫咪的识别框、最近动态与设备占用](docs/live.png)
+## Why SeeU
 
-## 运行演示
+- **Fully local, even at first pairing.** Once installed, SeeU works on an isolated LAN. The model and web interface are bundled, so footage and detection results never need to leave your network.
+- **Low hardware and running costs.** Reuse a compatible USB webcam. The 3.6 MiB NanoDet model runs on the same CPU that serves video. You need no separate server, GPU, NPU, or paid inference service.
+- **Keep your setup when you change cameras.** SeeU uses standard UVC webcams and stores profiles, settings, and history in SQLite on the board. Swapping in a compatible webcam leaves your data in place.
+- **Automate without sharing footage.** Configure Home Assistant to turn on a light when the entryway is occupied. SeeU’s read-only endpoint shares status, counts, and occupied zones. It provides no access to video, names, history, or camera controls.
 
-只需要 Python 3.9 或更高版本，无需安装第三方依赖或连接摄像头。克隆仓库，或用 GitHub 的 **Code → Download ZIP** 下载并解压，在包含 `seeu/` 的项目根目录运行以下命令。
+![SeeU live view with a cat outlined in the demo image, recent activity, and board usage](docs/live.png)
+
+## Try the demo
+
+All you need is Python 3.9 or later. The demo uses the standard library and a sample image. Clone the repository or use **Code → Download ZIP** and extract it. Run this command in the folder containing `seeu/`.
 
 ```sh
 python3 -m seeu --demo --port 8890
 ```
 
-在同一台电脑打开 [http://127.0.0.1:8890/](http://127.0.0.1:8890/)。看到左上角的「演示画面」就启动成功了。点「画面中」的「年糕」改名，再到「足迹」搜索新名字，看看识别框和历史动态如何同步。
+Open [http://127.0.0.1:8890/](http://127.0.0.1:8890/) on the same computer. The interface is in Simplified Chinese. Look for **演示画面** (demo image), select **年糕** (the cat) under **画面中** (in view), and give it a new name. Search for that name in **足迹** (activity log) to see the updated label on earlier events.
 
-演示只监听本机回环地址。样图由模型生成，框的位置取自该图的检测结果，事件和设备指标使用模拟数据。演示不读取真实设备档案，按 `Ctrl+C` 退出后改动即丢弃。
+The demo listens only on the loopback address. The cat image is AI-generated, and the box comes from running the detector on that image. Events and device metrics are simulated. The demo uses an in-memory database, leaves real device profiles untouched, and discards changes when you press `Ctrl+C`.
 
-## 安装到开发板
+## Install on a ROCK 2A
 
-| 项目 | 已验证的配置 |
+| Component | Tested setup |
 | --- | --- |
-| 开发板 | Radxa ROCK 2A，4 GB 内存，CPU 推理 |
-| 系统 | Debian 12 arm64，Python 3.11，systemd |
-| 摄像头 | USB UVC，`/dev/video0`，支持 1920 × 1080 MJPEG、30 FPS 协商模式 |
-| 网络 | 开发板与浏览器位于同一个可信局域网，管理页使用 TCP 8890 |
+| Board | Radxa ROCK 2A with 4 GB RAM, CPU inference |
+| System | Debian 12 arm64, Python 3.11, systemd |
+| Webcam | USB UVC at `/dev/video0` offering 1920 × 1080 MJPEG at 30 fps |
+| Network | Board and browser on the same trusted LAN, TCP port 8890 |
 
-### 1. 准备环境
+### 1. Prepare the board
 
-将项目复制到开发板，进入项目根目录。模型、前端、图标和字体都随仓库提供，无需另行下载。
+Copy the project to the board and enter its root directory. The commands below need access to a Debian package repository. For an offline installation, prepare the system packages in advance. Once installed, SeeU only needs your local network.
 
 ```sh
 sudo apt-get update
@@ -42,9 +49,11 @@ sudo apt-get install -y python3-opencv python3-numpy python3-gi \
 v4l2-ctl --device=/dev/video0 --list-formats-ext
 ```
 
-检查输出中是否有 `MJPG` 的 `1920x1080`、`30 fps` 模式。实际帧率受相机和负载影响。设备节点或格式不同，可在安装前调整 [采集配置](seeu/camera.py)。
+Look for `MJPG` at `1920x1080` and `30 fps`. Actual frame rates depend on the webcam and system load. If your camera uses another device path or format, adjust the [capture settings](seeu/camera.py) before installing.
 
-### 2. 安装和配对
+### 2. Install and pair a browser
+
+If the board already runs `rock2a-camera` or `rock2a-vision`, follow the [migration guide in Chinese](docs/operations.md#迁移与升级) first.
 
 ```sh
 sudo ./deploy/install.sh
@@ -52,71 +61,77 @@ sudo seeuctl status
 sudo seeuctl pair
 ```
 
-安装程序校验模型并启动 `seeu.service`。服务使用独立的 `seeu` 账户，开机自动启动管理页，**镜头保持关闭**。从旧版服务迁移时，请先看[迁移说明](docs/operations.md#迁移与升级)。
+The installer verifies the model and starts `seeu.service` under a dedicated `seeu` account. The dashboard starts at boot with **the camera off**.
 
-1. 在同一局域网打开 `http://<开发板地址>:8890/`，将占位符换成开发板的实际地址。
-2. 输入终端显示的一次性配对码。默认有效期 10 分钟，生成新码会使旧码失效。
-3. 需要采集时，点「开启镜头」并选择时长。默认 1 小时。可在「设备 → 添加设备」为另一个浏览器配对。
+1. On the same LAN, open `http://<board-address>:8890/` using the board’s IP address in place of `<board-address>`.
+2. Enter the single-use code from the terminal and select **配对** (Pair). The code expires after 10 minutes by default. Generating a new code invalidates the previous one.
+3. Select **开启镜头** (start camera) and choose a duration. The default is one hour. To pair another browser, use **设备 → 添加设备** (Device → Add device).
 
-**关闭网页只会断开当前预览。** 点「关闭镜头」才会停止板端采集和识别，所有浏览器同步生效。也可在板端执行 `sudo seeuctl off`，重启管理服务并关闭镜头。
+**Closing the tab only disconnects that viewer.** Select **关闭镜头** (stop camera) to stop capture and detection for everyone. On the board, `sudo seeuctl off` restarts the service with capture off.
 
-## 日常使用
+## Everyday use
 
-| 页面 | 常用操作 |
+**How long did the cat spend on the sofa today?** Draw a zone around the sofa, name it “Sofa,” choose cats, and set a 30-second dwell time. Search for “Sofa” in the activity log to see when a cat entered, stayed, and left.
+
+| Page | What you can do |
 | --- | --- |
-| 实时 | 检测人和猫，可选狗。点目标改名，框选关注区域，放大、全屏、保存快照或录制短片。 |
-| 足迹 | 按日期、小时、名字、区域或类别筛选。点开查看关键帧、收藏或删除，按当前筛选导出 CSV。 |
-| 设备 | 查看 CPU、内存、磁盘、温度和 SeeU 进程占用。调整识别频率、隐私时段、存储期限和已配对设备。 |
+| Live · 实时 | Detect people and cats, optionally enable dogs, label a subject, draw zones, zoom, go full screen, save a snapshot, or record a clip. |
+| Activity · 足迹 | Filter by day, hour, name, zone, or category. Review event images, star or delete events, and export the filtered results as CSV. |
+| Device · 设备 | Check CPU, memory, disk, temperature, and SeeU process usage. Adjust detection frequency, privacy hours, retention, and browser access. |
 
 <table>
   <tr>
-    <td width="25%"><a href="docs/mobile.png"><img src="docs/mobile.png" alt="手机深色界面和底部导航"></a></td>
-    <td width="75%"><a href="docs/history.png"><img src="docs/history.png" alt="按小时查看足迹，筛选人、猫、狗和区域动态"></a></td>
+    <td width="25%"><a href="docs/mobile.png"><img src="docs/mobile.png" alt="Mobile live view in dark mode with bottom navigation"></a></td>
+    <td width="75%"><a href="docs/history.png"><img src="docs/history.png" alt="Activity by hour with filters for people, cats, dogs, and zones"></a></td>
   </tr>
 </table>
 
-- **桌面**　`⌘K` 打开[查找面板](docs/commands.png)，`⌘B` 收起或展开宽屏侧栏。Windows 和 Linux 使用 `Ctrl` 组合键。
-- **手机**　滑动底栏切页，长按画面工具查看操作名称，下拉收起编辑面板。外观默认跟随系统，也可选择浅色或深色。
-- **识别边界**　名字通过外观特征匹配，衣着、光线和遮挡可能造成误配。可用「认错了」解除本次匹配。活动、停留和进出由轨迹推断，靠近食盆无法证明宠物进食。
+- **Desktop** — Press `⌘K` to open the [command palette](docs/commands.png) or `⌘B` to toggle the sidebar on wide screens. Use `Ctrl` on Windows and Linux.
+- **Mobile** — Swipe along the bottom bar to switch pages. Long-press the video tools to see their names. Pull down to dismiss an editing panel. The theme follows the system by default, with light and dark overrides.
+- **Zones and clips** — Set up to six zones, each with a dwell time from five seconds to one hour. Supported browsers can save silent clips up to two minutes long.
+- **Recognition limits** — SeeU matches labels by appearance. Clothing, lighting, and occlusion can cause mistakes. Use **认错了** (wrong match) to unlink the current track. Movement and dwell events are estimates from tracking. Being near a food bowl does not prove that a pet has eaten.
 
-### 画面和识别有多快
+### Live video and detection speed
 
-[采集模块](seeu/camera.py)用 GStreamer 获取 MJPEG，浏览器直接显示画面并绘制识别框。[检测模块](seeu/vision.py)用 OpenCV 在 CPU 上抽帧运行 NanoDet，[跟踪器](seeu/tracking.py)根据轨迹生成动态，存入[本机 SQLite](seeu/store.py)。
+[GStreamer](seeu/camera.py) captures MJPEG once for up to six concurrent live streams. Each browser draws its own boxes. [OpenCV](seeu/vision.py) runs NanoDet on sampled frames. The default mode samples less often when the scene is still and no targets are present. The [tracker](seeu/tracking.py) turns tracks into events stored in [SQLite on the board](seeu/store.py).
 
-4 GB ROCK 2A 在双核配额下用虚拟 1080p 视频实测约每秒识别 1.4 次。直播独立刷新，快速移动时识别框会滞后。详见[数据流和资源策略](docs/operations.md#数据流)。
+On a 4 GB ROCK 2A with a two-core CPU quota, a synthetic 1080p feed yielded about **1.4 detection passes per second**. The live stream refreshes independently. Boxes can lag behind fast motion. See [data flow and resource limits](docs/operations.md#数据流) for the test conditions.
 
-## 数据与隐私
+## Data and privacy
 
-- **访问范围**　服务使用局域网 HTTP，传输未加密。只在可信网络使用，不要将端口直接暴露到公网。所有已配对浏览器都有管理权限。需要自动化时，可单独启用 [Home Assistant 只读接口](docs/home-assistant.md)。
-- **默认保存**　板端默认保留 7 天文字动态。可选 1、3、7、14 或 30 天。开启事件图片后，每条最多保留前、中、后三帧。收藏同样受保留期限和容量限制。
-- **名字与清空**　名字和外观特征存入板端 SQLite。「清空记录」删除动态、图片、收藏和曲线，保留识别档案与区域。删除档案会移除历史名字。已下载的快照、短片和 CSV 需在观看设备上自行管理。
-- **自动关闭**　设备重启、到达定时截止点或进入每日隐私时段时关闭镜头。隐私时段结束后仍需手动开启。
+- **Network access.** SeeU uses unencrypted HTTP on the LAN. Use a trusted network and keep the port off the public internet. All paired browsers have administrator access. For automation, enable the separate [read-only Home Assistant endpoint](docs/home-assistant.md).
+- **Retention.** By default, SeeU logs events as text for seven days and saves no footage. Choose 1, 3, 7, 14, or 30 days, with a maximum of 20,000 events. Starred events follow the same limits.
+- **Optional images.** SeeU can save a frame before, during, and after each event. The database holds at most 1,500 images of up to 128 KiB each. That caps image data at 187.5 MiB. Database indexes, logs, and other data take additional space.
+- **Names and history.** SQLite stores names and appearance features locally. **清空记录** (clear history) removes events, images, stars, and charts while keeping profiles and zones. Deleting a profile removes its name from past events. Manage downloaded pictures, clips, and CSVs on the device that saved them.
+- **Automatic shutoff.** Capture stops on reboot, when the timer expires, or when daily privacy hours begin. It stays off until you start it again.
 
-## 开发与验证
+## Development
 
-在项目根目录运行单元测试。测试使用临时数据和模拟视频源，不访问物理摄像头。
+Run the unit tests from the project root. They use temporary data and simulated video sources without opening a physical camera.
 
 ```sh
 python3 -m unittest discover
 ```
 
-| 任务 | 入口 |
+| Task | Command or guide |
 | --- | --- |
-| 用样图测量推理性能 | `python3 -m scripts.benchmark`，需要 OpenCV 和 NumPy |
-| 在板端验证采集、识别、区域事件和关停 | `python3 -m scripts.verify_board`，使用 GStreamer 虚拟视频源 |
-| 检查准备提交的文件 | `python3 -m scripts.check_privacy --identity`，见[提交前检查](docs/operations.md#提交前检查) |
-| 验证桌面、触摸手势和浏览器下载 | [Chromium 与 WebKit 回归](docs/operations.md#浏览器回归) |
-| 管理服务、排查连接和恢复数据 | [运维手册](docs/operations.md#目录与恢复) |
+| Benchmark the sample image | `python3 -m scripts.benchmark` with OpenCV and NumPy |
+| Test capture, detection, zone events, and shutdown on the board | `python3 -m scripts.verify_board` with a synthetic GStreamer source |
+| Check staged files and the next commit’s email addresses | `python3 -m scripts.check_privacy --identity` and the [pre-commit guide](docs/operations.md#提交前检查) |
+| Test desktop controls, touch gestures, and downloads | [Chromium and WebKit tests](docs/operations.md#浏览器回归) |
+| Manage the service, troubleshoot connections, or restore data | [Operations guide](docs/operations.md#目录与恢复) |
 
-## 开源许可
+The detailed operations, Home Assistant, and Invar guides are in Simplified Chinese.
+
+## License
 
 Copyright © 2026 SeeU Contributors
 
-SeeU 的自有代码采用 [GNU 通用公共许可证第 3 版](LICENSE)（仅限第 3 版，`GPL-3.0-only`）。你可以使用、修改和再分发 SeeU，包括用于商业项目。软件按现状提供，不附带任何担保。
+SeeU’s own code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). You may use, modify, and redistribute it, including commercially. The software comes without warranty.
 
-自己使用修改版，无需公开改动。向他人分发修改版时，请保留版权和许可声明，注明修改内容及日期，并按 GPLv3 许可分发。分发可执行程序或设备镜像时，须按[许可证第 6 条](LICENSE)向接收者提供完整的对应源代码或符合条款的获取方式。
+You do not have to publish changes you make for your own use. If you distribute a modified version, retain copyright and license notices, identify your changes and their dates, and license the modified work under GPLv3. When distributing executables or device images, provide recipients with the complete corresponding source or a compliant way to obtain it under [section 6 of the license](LICENSE).
 
-在「设备 → 开源许可」可以离线查看许可全文和第三方署名。以下资源保留各自的许可。
+Open **设备 → 开源许可** (Device → Open source licenses) to read the license and attributions offline. Third-party assets retain their own licenses.
 
-- [OpenCV Zoo 的 NanoDet 模型](seeu/models/README.md)随项目分发，附原始校验值和 [Apache 2.0 许可](seeu/models/LICENSE)。
-- 界面基于 [Invar Component 的桌面与手机设计](docs/invar.md)移植，内置图标和 Inter 字体。相关许可及署名见 [notices.txt](seeu/web/notices.txt)。
+- The bundled [NanoDet model from OpenCV Zoo](seeu/models/README.md) includes its original checksum and [Apache 2.0 license](seeu/models/LICENSE).
+- The interface adapts the [Invar Component desktop and mobile designs](docs/invar.md) and includes icons and the Inter typeface. See [notices.txt](seeu/web/notices.txt) for licenses and credits.

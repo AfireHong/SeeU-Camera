@@ -19,6 +19,7 @@ ROOT = "/api/seeu/"
 COOKIE = "seeu_session"
 ASSETS = (
     "index.html",
+    "licenses.html",
     "app.js",
     "style.css",
     "invar.css",
@@ -32,6 +33,10 @@ ASSETS = (
     "player.js",
     "manifest.webmanifest",
 )
+LICENSE_FILES = {
+    "license.txt": WEB.parents[1] / "LICENSE",
+    "model-license.txt": WEB.parent / "models" / "LICENSE",
+}
 
 
 class Server(ThreadingHTTPServer):
@@ -117,9 +122,12 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, post):
         url = urlsplit(self.path)
         asset = url.path[1:] or "index.html"
-        if not post and asset in ASSETS:
+        if not post and (asset in ASSETS or asset in LICENSE_FILES):
+            file = LICENSE_FILES.get(asset, WEB / asset)
             mime = mimetypes.guess_type(asset)[0] or "application/octet-stream"
-            return self.send((WEB / asset).read_bytes(), mime=mime)
+            if mime == "text/plain":
+                mime += "; charset=utf-8"
+            return self.send(file.read_bytes(), mime=mime)
         if not url.path.startswith(ROOT):
             return self.send({}, 404)
         path = url.path[len(ROOT) :]

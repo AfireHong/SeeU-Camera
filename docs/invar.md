@@ -36,4 +36,4 @@ git diff -- seeu/web/invar.css seeu/web/invar-icons.js seeu/web/InterVariable.wo
 - 升级时核对两个平台的颜色表、图标名称和许可，再更新 [导入脚本](../scripts/import_invar.py) 中的 `REV`。运行[浏览器回归](operations.md#浏览器回归)，比较相同窗口尺寸、相同样例下的实时、足迹、设备和弹层。
 - 本项目测试的是浏览器实现。原库的 Pion 渲染器、完整控件目录和原生动效引擎不随 SeeU 分发。
 
-[许可与署名](../seeu/web/notices.txt) 与页面一起安装，包括 Invar Component 的 MIT、Lucide 的 ISC、Feather 的 MIT 和 Inter 的 SIL OFL 1.1。点设备页的版本号可在离线环境下查看。
+[许可与署名](../seeu/web/notices.txt) 与页面一起安装，包括 Invar Component 的 MIT、Lucide 的 ISC、Feather 的 MIT 和 Inter 的 SIL OFL 1.1。在「设备 → 开源许可」可以离线查看这些声明、[SeeU 的 GPLv3 许可](../LICENSE)和[模型许可](../seeu/models/LICENSE)。

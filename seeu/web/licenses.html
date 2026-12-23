@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/invar.css" />
+    <script src="/theme.js"></script>
+    <title>开源许可 · SeeU</title>
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url("/InterVariable.woff2") format("woff2");
+        font-display: swap;
+      }
+      body {
+        margin: 0 auto;
+        padding: clamp(24px, 7vw, 72px) 20px;
+        max-width: 40rem;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          1rem/1.65 Inter,
+          system-ui,
+          sans-serif;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      h2 {
+        margin: 1.75rem 0 0;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--rule);
+        font-size: 1.1rem;
+      }
+      p {
+        margin: 0.6rem 0;
+        color: var(--ink2);
+      }
+      a {
+        display: inline-block;
+        padding: 0.6rem 0;
+        color: var(--ink);
+        text-underline-offset: 0.25em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>
+        <img src="/icon.svg" width="30" height="30" alt="" />SeeU 开源许可
+      </h1>
+      <p>Copyright © 2026 SeeU Contributors</p>
+      <p>
+        SeeU 的自有代码采用 GNU 通用公共许可证第 3
+        版（GPL-3.0-only）。你可以按该许可修改和再分发软件。软件不附带任何担保。
+      </p>
+      <a href="/license.txt">阅读 GPLv3 全文</a>
+      <h2>目标检测模型</h2>
+      <p>
+        OpenCV Zoo 提供的 NanoDet-Plus-M 1.5x 416 模型保留 Apache 2.0 许可。
+      </p>
+      <a href="/model-license.txt">阅读 Apache 2.0 全文</a>
+      <h2>界面、图标与字体</h2>
+      <p>Invar Component、Lucide、Feather 和 Inter 保留各自的版权与许可。</p>
+      <a href="/notices.txt">查看第三方许可与署名</a>
+    </main>
+  </body>
+</html>

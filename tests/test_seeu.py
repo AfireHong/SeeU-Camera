@@ -248,6 +248,27 @@ class ServiceTests(unittest.TestCase):
             self.assertIn(name, (WEB / "notices.txt").read_text())
         self.assertFalse(self.started.is_set())
 
+    def test_offline_licenses(self):
+        # The device and the source checkout should show the same license texts.
+        self.assertIn('href="/licenses.html"', (WEB / "index.html").read_text())
+        page = (WEB / "licenses.html").read_text()
+        self.assertIn("GPL-3.0-only", page)
+        for url, path in [
+            ("/license.txt", WEB.parents[1] / "LICENSE"),
+            ("/model-license.txt", WEB.parent / "models" / "LICENSE"),
+            ("/notices.txt", WEB / "notices.txt"),
+        ]:
+            with self.subTest(url=url):
+                self.assertIn(f'href="{url}"', page)
+                conn = http.client.HTTPConnection(*self.address, timeout=3)
+                self.addCleanup(conn.close)
+                conn.request("GET", url)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("Content-Type"), "text/plain; charset=utf-8")
+                self.assertEqual(response.read(), path.read_bytes())
+        self.assertFalse(self.started.is_set())
+
     def test_require_session_and_same_origin(self):
         for path in ("state", "events", "snapshot.jpg", "live", "frame.jpg?id=1"):
             self.request(path, status=401)

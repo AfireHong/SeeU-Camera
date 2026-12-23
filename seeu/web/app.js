@@ -716,7 +716,7 @@ $("#search").oninput = () => {
 function renderDevice() {
   const cfg = S.settings,
     m = S.metrics;
-  $("#version").textContent = "SeeU " + S.version;
+  $("#version").textContent = "SeeU " + S.version + " · 开源许可";
   $("#systemTag").textContent = S.demo
     ? "模拟数据"
     : m.temp >= 78

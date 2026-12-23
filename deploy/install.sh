@@ -30,7 +30,7 @@ install -d -m 0755 /opt/seeu/releases
 base=/opt/seeu
 release=$(mktemp -d "$base/releases/$(date -u +%Y%m%d-%H%M%S)-XXXX")
 chmod 0755 "$release"
-cp -R seeu deploy "$release/"
+cp -R seeu deploy LICENSE "$release/"
 find "$release" -type d -name __pycache__ -prune -exec rm -rf '{}' +
 chown -R root:root "$release"
 chmod -R u=rwX,go=rX "$release"

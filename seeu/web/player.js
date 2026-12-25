@@ -53,8 +53,9 @@ export function player(feed, save, notify) {
     if (recorder) return stop();
     if (!canRecord || !feed.naturalWidth) throw Error("当前画面无法录制");
     const canvas = document.createElement("canvas");
-    canvas.width = 1280;
-    canvas.height = 720;
+    const ratio = feed.naturalWidth / feed.naturalHeight;
+    canvas.width = 2 * Math.round(Math.min(1280, 720 * ratio) / 2);
+    canvas.height = 2 * Math.round(Math.min(720, 1280 / ratio) / 2);
     const ctx = canvas.getContext("2d"),
       stream = canvas.captureStream(15);
     const chunks = [];
@@ -73,9 +74,9 @@ export function player(feed, save, notify) {
         performance.now() - start >= 120000
       )
         return stop();
-      ctx.drawImage(feed, 0, 0, 1280, 720);
+      ctx.drawImage(feed, 0, 0, canvas.width, canvas.height);
       if (!annotation.hidden && annotation.width)
-        ctx.drawImage(annotation, 0, 0, 1280, 720);
+        ctx.drawImage(annotation, 0, 0, canvas.width, canvas.height);
       const sec = Math.floor((performance.now() - start) / 1000);
       badge.textContent =
         "录制 " +

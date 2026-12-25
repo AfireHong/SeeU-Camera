@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(id -u) == 0 ]] || { echo 'Run as root' >&2; exit 1; }
-[[ $# -le 1 && ( $# == 0 || $1 == --migrate-rock2a ) ]] || { echo 'Usage: install.sh [--migrate-rock2a]' >&2; exit 2; }
+[[ $# -le 1 && ( $# == 0 || $1 == --migrate-legacy || $1 == --migrate-rock2a ) ]] || { echo 'Usage: install.sh [--migrate-legacy]' >&2; exit 2; }
 migrate=false
-[[ ${1:-} == --migrate-rock2a ]] && migrate=true
+[[ $# == 1 ]] && migrate=true
 legacy=(rock2a-vision.service rock2a-camera.service)
 for unit in "${legacy[@]}"; do
   if systemctl is-active --quiet "$unit"; then
@@ -13,14 +13,15 @@ for unit in "${legacy[@]}"; do
     exit 1
   fi
   if systemctl is-enabled --quiet "$unit" 2>/dev/null && ! $migrate; then
-    echo "Use --migrate-rock2a to retire the old autostart." >&2
+    echo "Use --migrate-legacy to retire the old autostart." >&2
     exit 1
   fi
 done
 echo '4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186  seeu/models/nanodet.onnx' | sha256sum -c -
 /usr/bin/python3 -B -c 'import cv2, numpy, seeu.camera, seeu.server'
-for element in v4l2src appsink; do gst-inspect-1.0 "$element" >/dev/null; done
-for element in appsrc jpegparse videoconvert h264parse mp4mux jpegdec videoscale x264enc; do
+command -v v4l2-ctl >/dev/null || { echo 'Install v4l-utils for camera discovery.' >&2; exit 1; }
+for element in v4l2src appsink videoconvert jpegenc; do gst-inspect-1.0 "$element" >/dev/null; done
+for element in appsrc jpegparse h264parse mp4mux jpegdec videoscale x264enc; do
   if ! gst-inspect-1.0 "$element" >/dev/null 2>&1; then
     echo "Optional loop recorder plugin missing: $element. Check GStreamer packages in README.md." >&2
   fi

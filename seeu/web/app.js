@@ -1,5 +1,6 @@
 import { initInvar, markTab, closeCommands } from "./invar.js";
 import { player } from "./player.js";
+import { cameraPicker } from "./cameras.js";
 import { recordings, loopLabel } from "./recordings.js";
 import { icon } from "./icons.js";
 const $ = (s) => document.querySelector(s),
@@ -338,6 +339,12 @@ function eventRow(e, compact = false) {
     `data-id="${e.id}"`,
   );
 }
+function cameraItem() {
+  return item("cameras", "camera", "摄像头", S.camera?.name || "自动识别");
+}
+function aspect() {
+  return S.mode ? S.mode.width / S.mode.height : 16 / 9;
+}
 function renderLive() {
   const cfg = S.settings,
     online = S.status === "online",
@@ -350,12 +357,13 @@ function renderLive() {
   if (off) {
     set(
       "#shortcuts",
-      item(
-        "quiet",
-        "lock",
-        "每日隐私时段",
-        cfg.quiet ? cfg.quiet.join(" – ") : "未设置",
-      ) +
+      cameraItem() +
+        item(
+          "quiet",
+          "lock",
+          "每日隐私时段",
+          cfg.quiet ? cfg.quiet.join(" – ") : "未设置",
+        ) +
         item(
           "storage",
           "photo",
@@ -388,6 +396,7 @@ function renderLive() {
     ? Math.ceil(S.remaining / 60) + " 分后关闭"
     : "";
   $("#veil").hidden = online;
+  $("#reselect").hidden = S.status !== "error";
   $("#hud").hidden = !online;
   $("#veilTitle").textContent =
     {
@@ -418,13 +427,14 @@ function renderLive() {
           ? "录像中"
           : "录像准备中");
   $("#clock").textContent = clock(S.now);
+  $("#pic").style.setProperty("--aspect", aspect());
   $("#quality").textContent = online
     ? S.demo
       ? "样图 · 16:9"
       : low || fallback > Date.now()
         ? "省流 · 1 FPS"
-        : `1080p · ${S.fps} FPS`
-    : "1080p · MJPEG";
+        : `${S.mode?.height || "—"}p · ${S.fps} FPS`
+    : S.camera?.driver || "自动识别";
   $("[data-act=boxes]").setAttribute("aria-pressed", boxes);
   for (const act of ["boxes", "snap", "full", "record", "zoom"])
     $("[data-act=" + act + "]").disabled = !online;
@@ -805,7 +815,8 @@ function renderDevice() {
   );
   set(
     "#settings",
-    item("renameRoom", "edit", "相机名称", cfg.name) +
+    cameraItem() +
+      item("renameRoom", "edit", "相机名称", cfg.name) +
       item(
         "detection",
         "scan",
@@ -995,22 +1006,24 @@ function editZone(index) {
   );
   const canvas = $("#draw"),
     c = canvas.getContext("2d");
+  canvas.height = Math.round(canvas.width / aspect());
+  const { width: w, height: h } = canvas;
   function paint() {
-    c.clearRect(0, 0, 1280, 720);
-    if (img.naturalWidth) c.drawImage(img, 0, 0, 1280, 720);
+    c.clearRect(0, 0, w, h);
+    if (img.naturalWidth) c.drawImage(img, 0, 0, w, h);
     else {
       c.strokeStyle = token("--rim-grid");
       c.lineWidth = 2;
       for (let i = 0; i < 16; i++)
-        for (let j = 0; j < 9; j++) c.strokeRect(i * 80, j * 80, 80, 80);
+        for (let j = 0; j < h / 80; j++) c.strokeRect(i * 80, j * 80, 80, 80);
     }
     if (!rect) return;
     const [a, b, x, y] = rect;
     c.fillStyle = token("--accent-fill") + "38";
     c.strokeStyle = token("--accent");
     c.lineWidth = 4;
-    c.fillRect(a * 1280, b * 720, (x - a) * 1280, (y - b) * 720);
-    c.strokeRect(a * 1280, b * 720, (x - a) * 1280, (y - b) * 720);
+    c.fillRect(a * w, b * h, (x - a) * w, (y - b) * h);
+    c.strokeRect(a * w, b * h, (x - a) * w, (y - b) * h);
   }
   if (S.status === "online") {
     img.onload = paint;
@@ -1039,6 +1052,15 @@ function editZone(index) {
   canvas.onlostpointercapture = () => (start = null);
 }
 const actions = {
+  cameras: cameraPicker({
+    api,
+    send,
+    dialog,
+    esc,
+    options,
+    toast,
+    state: () => S,
+  }),
   ...archive.actions,
   close: () => modal.close(),
   history: () => {
@@ -1120,10 +1142,12 @@ const actions = {
       await send("power", { on: false });
       return;
     }
+    const stream = S.stream;
     dialog(
       "开启镜头",
-      `<label>开启时长<select name="minutes">${options({ 0: "直到手动关闭", 15: "15 分钟", 30: "30 分钟", 60: "1 小时", 120: "2 小时", 240: "4 小时", 480: "8 小时" }, 60)}</select></label><p>${S.demo ? "演示仅使用样图。" : S.settings.loop ? "将同时开启循环录像，无声视频保存在设备上。关闭网页后仍会录像。" : S.settings.pace === "view" ? "仅直播，不记录动态。" : S.settings.shots ? "动态和事件图片将保存在本机。" : "仅记录文字动态，不保存画面。"}</p>`,
-      (d) => send("power", { on: true, minutes: +d.minutes }),
+      cameraItem() +
+        `<label>开启时长<select name="minutes">${options({ 0: "直到手动关闭", 15: "15 分钟", 30: "30 分钟", 60: "1 小时", 120: "2 小时", 240: "4 小时", 480: "8 小时" }, 60)}</select></label><p>${S.demo ? "演示仅使用样图。" : S.settings.loop ? "将同时开启循环录像，无声视频保存在设备上。关闭网页后仍会录像。" : S.settings.pace === "view" ? "仅直播，不记录动态。" : S.settings.shots ? "动态和事件图片将保存在本机。" : "仅记录文字动态，不保存画面。"}</p>`,
+      (d) => send("power", { on: true, minutes: +d.minutes, stream }),
       "开启",
     );
   },
@@ -1302,7 +1326,7 @@ const actions = {
       "每日隐私时段",
       `<div class="row choices"><label><input type="checkbox" name="enabled" ${quiet ? "checked" : ""}>每天自动关闭</label></div>
     <div class="row"><label>从<input type="time" name="start" required value="${quiet?.[0] || "23:00"}"></label><label>到<input type="time" name="end" required value="${quiet?.[1] || "07:00"}"></label></div>
-    <p>以板端时间为准。时段内无法开启，结束后仍需手动开启。</p>`,
+    <p>以设备时间为准。时段内无法开启，结束后仍需手动开启。</p>`,
       (d) => send("settings", { quiet: d.enabled ? [d.start, d.end] : null }),
     );
   },
@@ -1359,7 +1383,7 @@ const actions = {
   logout: () =>
     confirmAction(
       "退出本机？",
-      "再次访问需要新配对码。请保留另一台已配对的设备或板端登录权限。",
+      "再次访问需要新配对码。请保留另一台已配对的设备或主机登录权限。",
       () => send("logout"),
       "退出",
     ),

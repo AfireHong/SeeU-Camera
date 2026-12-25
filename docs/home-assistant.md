@@ -20,7 +20,7 @@ Authorization: Bearer <token>
 seeu_authorization: "Bearer <token>"
 ```
 
-将下方示例合并到已有的 `rest` 列表内，把 `camera.local` 改为 Home Assistant 能直接访问的板端主机名或局域网地址。不要填写观看电脑的回环转发地址。这里仅提供配置示例，不会修改现有 Home Assistant 实例。
+将下方示例合并到已有的 `rest` 列表内，把 `camera.local` 改为 Home Assistant 能直接访问的主机名或局域网地址。不要填写观看电脑的回环转发地址。这里仅提供配置示例，不会修改现有 Home Assistant 实例。
 
 ```yaml
 rest:

@@ -273,15 +273,42 @@ class ServiceTests(unittest.TestCase):
         self.assertFalse(self.started.is_set())
 
     def test_require_session_and_same_origin(self):
-        for path in ("state", "events", "snapshot.jpg", "live", "frame.jpg?id=1"):
+        for path in ("state", "events", "snapshot.jpg", "live", "frame.jpg?id=1", "cameras"):
             self.request(path, status=401)
         self.request("power", {"on": True}, 401)
+        self.request("cameras/select", {}, 401)
         self.assertFalse(self.started.is_set())
         code = self.pair()
         self.request("pair", {"code": code}, 400)
         self.request("power", {"on": True}, 403, headers={"Origin": "https://other.invalid"})
         self.request("power", {"on": True}, 403, headers={"X-SeeU": ""})
+        self.request("cameras/select", {}, 403, headers={"X-SeeU": ""})
         self.assertFalse(self.started.is_set())
+
+    def test_camera_picker_only_accepts_discovered_devices_and_modes(self):
+        self.pair()
+        devices = self.request("cameras?refresh=1")
+        self.assertEqual(len(devices["cameras"]), 2)
+        camera = devices["cameras"][1]
+        body = dict(id=camera["id"], mode=camera["modes"][1]["id"], stream=devices["stream"])
+        for invalid in (
+            dict(id="/dev/video0"),
+            dict(id=None),
+            dict(mode="auto ! filesink"),
+            dict(mode=[]),
+            dict(stream=True),
+        ):
+            self.request("cameras/select", {**body, **invalid}, 400)
+        self.request("cameras/select", body)
+        self.request("cameras/select", body, 400)
+        self.assertFalse(self.started.is_set())
+        state = self.request("state")
+        self.assertEqual(state["status"], "off")
+        self.assertEqual(state["camera"]["id"], camera["id"])
+        self.request("power", {"on": True, "stream": devices["stream"]}, 400)
+        self.request("power", {"on": True, "stream": state["stream"]})
+        self.assertTrue(self.started.wait(1))
+        self.assertEqual(self.request("state")["mode"]["id"], body["mode"])
 
     def test_revoke_and_logout(self):
         self.pair()
@@ -299,6 +326,8 @@ class ServiceTests(unittest.TestCase):
         headers = {"Cookie": "", "Authorization": "Bearer " + token}
         result = self.request("summary", headers=headers)
         self.assertEqual(set(result), {"status", "person", "cat", "dog", "zones"})
+        self.request("cameras", status=401, headers=headers)
+        self.request("cameras/select", {}, 401, headers=headers)
         self.request("state", status=401, headers=headers)
         self.request("power", {"on": True}, 401, headers=headers)
         self.request("integration", {"active": False})

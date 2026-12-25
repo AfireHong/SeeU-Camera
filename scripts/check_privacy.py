@@ -10,10 +10,11 @@ from pathlib import Path
 # Review the visible content, metadata and provenance before updating these pins.
 # An ignored filename can still be added with git add -f or replace a tracked asset.
 REVIEWED = {
-    "docs/commands.png": "c4b2eac1b8d03fe1a9e315dbb18cafb7b86d65e81472d4ecb58829ab98950ef7",
-    "docs/history.png": "b0533978b2ccd71a6187958e52cdfd13a91178b9d4a779c89baeaf3e833424ba",
-    "docs/live.png": "c16e18b5c904d7c7aedbfd7e6367139cf767673813b2b020270b2779dc47f31e",
-    "docs/mobile.png": "59ce9c500dd5ccc211693cd44aea1ff40783d4de18af6861c5e5e75509fed72a",
+    "docs/cameras.png": "9b715060a2f8336b637a9d80e265d7b1b25c31739b8bd04f477a92451b2ce34c",
+    "docs/commands.png": "7387870fb25693ebcc37915f718474e5c1933785d561105a161a5fceb54ac8e3",
+    "docs/history.png": "1df9cf488b5dea68c8b73d79ba6f2906a27704e6e3fc6a0aa0c45ebfb62e8e54",
+    "docs/live.png": "14f3d02b08e418689d91276722d8693be5a23ae6f9b60e5590a5003e58033670",
+    "docs/mobile.png": "0d00204a96dc520d476c81bdb032845926f3f26856f77a2bfc15377551526842",
     "seeu/sample.jpg": "f631c02209e65cfea1f21a06ef0980ab8669d652aa6d23f100c0e7a4398e8dfa",
     "seeu/loop-sample.mp4": "44109645d051080bbc14cb15b34d0c0415ba6f196256685dac641007ddd5943e",
     "seeu/models/nanodet.onnx": "4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186",

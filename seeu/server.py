@@ -23,6 +23,7 @@ ASSETS = (
     "index.html",
     "licenses.html",
     "app.js",
+    "cameras.js",
     "recordings.js",
     "recordings.css",
     "style.css",
@@ -188,21 +189,26 @@ class Handler(BaseHTTPRequestHandler):
                 session = None
                 if path == "recordings" or path.startswith("recordings/"):
                     result = None
-                elif not post and path == "live":
+                elif not post and path in ("live", "cameras"):
                     result = None
                 elif not post:
                     result = self.read(hub, path, query)
-                elif path in ("power", "settings"):
+                elif path in ("power", "settings", "cameras/select"):
                     result = None
                 else:
                     result = self.write(hub, access, path, body)
                     if path == "logout":
                         session = ""
         if post and path == "power":
-            hub.power(body["on"], body.get("minutes", 0))
+            hub.power(body["on"], body.get("minutes", 0), body.get("stream"))
             result = {"ok": True}
         elif post and path == "settings":
             hub.configure(body)
+            result = {"ok": True}
+        elif not post and path == "cameras":
+            result = hub.cameras(refresh=query.get("refresh") == "1")
+        elif post and path == "cameras/select":
+            hub.select_camera(body["id"], body["mode"], body["stream"])
             result = {"ok": True}
         elif not post and path == "live":
             return self.live(hub)

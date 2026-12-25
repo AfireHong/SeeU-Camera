@@ -1,4 +1,4 @@
-"""Coordinate capture, inference, privacy, activity and board health."""
+"""Coordinate capture, inference, privacy, activity and device health."""
 
 import logging
 import threading
@@ -7,6 +7,7 @@ from collections import deque
 from pathlib import Path
 
 from . import __version__
+from .devices import DEMO, Devices
 from .metrics import Metrics
 from .recording import Recorder
 from .store import Journal, quiet_now
@@ -27,10 +28,15 @@ def sample_interval(pace, active, temp):
 
 
 class Hub:
-    def __init__(self, directory, demo=False, source=None):
+    def __init__(self, directory, demo=False, source=None, devices=None):
         self.demo = demo
         self.source = source
         self.db = Journal(":memory:" if demo else directory / "activity.sqlite")
+        self.devices = devices or Devices(demo or source is not None)
+        self.choice = self.db.get("camera")
+        if devices is None and (demo or source is not None) and not self.choice:
+            self.choice = self.preference(DEMO.cameras[0], "auto")
+        self.active_mode = None
         self.tracker = Tracker(self.db)
         self.metrics = Metrics(directory)
         self.recorder = Recorder(None if demo else directory / "recordings")
@@ -109,45 +115,117 @@ class Hub:
         self.previous = None
         self.pending = []
 
-    def power(self, enabled, minutes):
+    @staticmethod
+    def preference(camera, mode):
+        return dict(id=camera.key, name=camera.name, driver=camera.driver, mode=mode)
+
+    def cameras(self, refresh=False):
+        listing = self.devices.scan(refresh)
+        with self.lock:
+            return dict(
+                cameras=[c.public() for c in listing.cameras],
+                notes=listing.notes,
+                selected=self.choice,
+                stream=self.stream_id,
+                running=self.running,
+            )
+
+    def remember_camera(self, camera, mode):
+        pref = self.preference(camera, mode)
+        if pref != self.choice:
+            self.db.put("camera", pref)
+            self.choice = pref
+
+    def select_camera(self, key, mode, stream):
+        if not isinstance(key, str) or not isinstance(mode, str) or type(stream) is not int:
+            raise ValueError("请选择摄像头和画面模式")
+        # Do not keep the frame or power lock during I/O. A close request
+        # from any browser must be able to cancel a pending switch.
+        target = self.devices.scan().resolve(key, mode)
+        with self.power_lock:
+            with self.lock:
+                if stream != self.stream_id or self.exiting.is_set():
+                    raise ValueError("镜头状态已变化，请刷新后重选")
+                if self.choice == self.preference(target[0], mode):
+                    return
+                resume, deadline = self.running, self.deadline
+            if resume:
+                self._stop()
+            with self.lock:
+                self.remember_camera(target[0], mode)
+                if resume and not self.expired(deadline):
+                    self._start(target, deadline)
+                elif not resume:
+                    self.stream_id += 1
+
+    def expired(self, deadline):
+        return (deadline and time.monotonic() >= deadline) or quiet_now(
+            self.db.settings["quiet"], time.time()
+        )
+
+    def power(self, enabled, minutes, stream=None):
         if (
             type(enabled) is not bool
             or minutes not in (0, 15, 30, 60, 120, 240, 480)
             or type(minutes) is not int
         ):
             raise ValueError("请选择有效时长")
-        with self.power_lock:
-            with self.lock:
-                if enabled and self.exiting.is_set():
-                    raise ValueError("服务关闭中")
-                if enabled and quiet_now(self.db.settings["quiet"], time.time()):
-                    raise ValueError("隐私时段内不可开启")
-                if enabled and self.running:
-                    return
-                if enabled and self.capture_thread and self.capture_thread.is_alive():
-                    raise ValueError("镜头释放中，请稍后再试")
-                self.generation += 1
-                self.reset()
-                self.running = enabled
-                self.deadline = time.monotonic() + minutes * 60 if minutes and enabled else 0
-                self.lock.notify_all()
-                if enabled:
-                    self.stop = threading.Event()
-                    if self.demo:
-                        self.publish(self.demo_frame, self.stop)
-                        self.demo_track()
-                    else:
-                        self.capture_thread = threading.Thread(
-                            target=self.capture, args=(self.stop,), daemon=True
-                        )
-                        self.capture_thread.start()
-                    return
-                self.stop.set()
-                self.recorder.cut()
-            if self.capture_thread:
-                self.capture_thread.join(timeout=2)
-                if self.capture_thread.is_alive():
-                    raise ValueError("已切断画面，镜头释放中")
+        if not enabled:
+            with self.power_lock:
+                self._stop()
+            return
+        with self.lock:
+            if self.running:
+                return
+            if stream is not None and (type(stream) is not int or stream != self.stream_id):
+                raise ValueError("摄像头已变化，请重新确认")
+            if self.expired(0):
+                raise ValueError("隐私时段内不可开启")
+            expected, pref = self.stream_id, self.choice or {}
+        target = self.devices.scan().resolve(pref.get("id"), pref.get("mode", "auto"))
+        with self.power_lock, self.lock:
+            if self.stream_id != expected:
+                raise ValueError("镜头状态已变化，请刷新")
+            self._start(target, time.monotonic() + minutes * 60 if minutes else 0)
+
+    def _start(self, target, deadline):
+        if self.exiting.is_set():
+            raise ValueError("服务关闭中")
+        if self.expired(deadline):
+            raise ValueError("定时已结束或处于隐私时段")
+        if self.capture_thread and self.capture_thread.is_alive():
+            raise ValueError("镜头释放中，请稍后再试")
+        self.remember_camera(target[0], (self.choice or {}).get("mode", "auto"))
+        self.generation += 1
+        self.reset()
+        self.running = True
+        self.deadline = deadline
+        self.stop = threading.Event()
+        self.active_mode = target[1].public()
+        self.lock.notify_all()
+        if self.demo:
+            self.publish(self.demo_frame, self.stop)
+            self.demo_track()
+        else:
+            self.capture_thread = threading.Thread(
+                target=self.capture, args=(self.stop, target, self.choice), daemon=True
+            )
+            self.capture_thread.start()
+
+    def _stop(self):
+        with self.lock:
+            self.generation += 1
+            self.reset()
+            self.running = False
+            self.active_mode = None
+            self.deadline = 0
+            self.stop.set()
+            self.recorder.cut()
+            self.lock.notify_all()
+        if self.capture_thread:
+            self.capture_thread.join(timeout=2)
+            if self.capture_thread.is_alive():
+                raise ValueError("已切断画面，镜头释放中")
 
     def demo_track(self):
         if (
@@ -177,33 +255,41 @@ class Hub:
             self.tracker.series.append([now - ago, 0, 1, 0])
         self.tracker.series = deque(sorted(self.tracker.series), maxlen=91)
 
-    def capture(self, stop):
+    def capture(self, stop, target, pref):
         def publish(data):
             self.publish(data, stop)
 
         while not stop.is_set():
             try:
+                if target is None:
+                    target = self.devices.scan().resolve(pref["id"], pref["mode"])
+                with self.lock:
+                    if stop.is_set() or self.expired(self.deadline):
+                        break
+                    self.active_mode = target[1].public()
                 if self.source:
                     self.source(stop, publish)
                 else:
                     from .camera import capture
 
-                    capture(stop, publish)
+                    capture(stop, publish, camera=target[0], mode=target[1])
                 if not stop.is_set():
                     raise RuntimeError("Capture stopped")
             except Exception:
-                logging.exception("Capture unavailable")
                 with self.lock:
                     if stop.is_set():
                         break
-                    self.error = "未收到画面，正在重连"
+                    if not self.error and target is not None:
+                        logging.exception("Capture unavailable")
+                    message = "未收到画面，正在重连" if target else "等待所选摄像头重新连接"
+                    if self.error != message or self.frame:
+                        self.generation += 1
+                        self.reset()
+                    self.error = message
+                    self.active_mode = None
                     self.recorder.cut()
-                    self.frame = None
-                    self.stream_id += 1
-                    self.generation += 1
-                    self.tracker.reset()
-                    self.clear_buffer()
                     self.lock.notify_all()
+                target = None
                 stop.wait(3)
 
     def publish(self, data, stop):
@@ -212,7 +298,7 @@ class Hub:
                 return
             now = time.monotonic()
             cfg = self.db.settings
-            if (self.deadline and now >= self.deadline) or quiet_now(cfg["quiet"], time.time()):
+            if self.expired(self.deadline):
                 # A frame can race the once-a-second shutdown check.
                 return
             if cfg["loop"]:
@@ -444,6 +530,8 @@ class Hub:
             stream=self.stream_id,
             demo=self.demo,
             settings=self.db.settings,
+            camera=self.choice,
+            mode=self.active_mode,
             recording=self.recorder.status(),
             status=status,
             quiet=quiet_now(self.db.settings["quiet"], now),

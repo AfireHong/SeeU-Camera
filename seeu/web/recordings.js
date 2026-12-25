@@ -286,7 +286,7 @@ export function recordings({
       rec.error || (active ? "录像中" : "循环录像 · " + loopLabel(S));
     $("#clip-engine").textContent = current
       ? {
-          mpp: "1080p · 硬件编码",
+          mpp: S.mode ? `${S.mode.height}p · 硬件编码` : "硬件编码",
           cpu: "540p · 软件编码",
           demo: "演示 · 8 秒分段",
         }[current.engine]

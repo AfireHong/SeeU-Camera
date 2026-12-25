@@ -187,6 +187,7 @@ function setupCommands(invoke, search) {
     ...routes,
     ["star", "收藏的动态", () => invoke("favorites")],
     ["zone", "关注区域", () => invoke("zones")],
+    ["camera", "选择摄像头", () => invoke("cameras")],
     ["scan", "识别设置", () => invoke("detection")],
     ["lock", "每日隐私时段", () => invoke("quiet")],
     ["photo", "事件存储", () => invoke("storage")],

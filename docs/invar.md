@@ -1,6 +1,6 @@
 # SeeU 的 Invar 界面
 
-SeeU 采用 [AFK-surf/invar-component](https://github.com/AFK-surf/invar-component/tree/6579c914fa1b82d5ce5e5d12a4b93de29bef3b5b) 的桌面和手机设计。上游组件用 Pion 编写。SeeU 沿用浏览器 DOM、CSS 和原生表单，移植常用控件的外观与交互，直接提取颜色、字体和矢量图标。页面可在家庭局域网的 HTTP 入口使用，无需外部字体、CDN、WebGPU 或额外板端进程。
+SeeU 采用 [AFK-surf/invar-component](https://github.com/AFK-surf/invar-component/tree/6579c914fa1b82d5ce5e5d12a4b93de29bef3b5b) 的桌面和手机设计。上游组件用 Pion 编写。SeeU 沿用浏览器 DOM、CSS 和原生表单，移植常用控件的外观与交互，直接提取颜色、字体和矢量图标。页面可在家庭局域网的 HTTP 入口使用，无需外部字体、CDN、WebGPU 或额外服务进程。
 
 ## 在哪里改
 

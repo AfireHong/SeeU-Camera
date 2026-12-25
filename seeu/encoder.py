@@ -36,8 +36,8 @@ class Encoder:
         self.fps = 5
         self.start(
             path,
-            "jpegdec ! videoscale ! videoconvert ! "
-            "video/x-raw,format=I420,width=960,height=540 ! "
+            "jpegdec ! videoscale add-borders=true ! videoconvert ! "
+            "video/x-raw,format=I420,width=960,height=540,pixel-aspect-ratio=1/1 ! "
             "x264enc speed-preset=ultrafast tune=zerolatency threads=1 "
             "bitrate=900 key-int-max=10",
         )

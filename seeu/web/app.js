@@ -1,5 +1,6 @@
 import { initInvar, markTab, closeCommands } from "./invar.js";
 import { player } from "./player.js";
+import { recordings, loopLabel } from "./recordings.js";
 import { icon } from "./icons.js";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
@@ -149,6 +150,7 @@ async function api(path, body) {
   }
 }
 function lock() {
+  archive.leave(true);
   closeCommands();
   clearTimeout(debounce);
   $("#search").value = "";
@@ -250,9 +252,10 @@ const positions = new Map();
 function route() {
   const key = location.hash.slice(1);
   if (page) positions.set(page, window.scrollY);
+  if (page === "recordings") archive.leave();
   closeCommands();
-  page = ["history", "device"].includes(key) ? key : "live";
-  markTab(page);
+  page = ["history", "recordings", "device"].includes(key) ? key : "live";
+  markTab(page === "recordings" ? "history" : page);
   for (const section of $$("main>section"))
     section.hidden = section.id !== page;
   if (modal.open) modal.close();
@@ -267,6 +270,7 @@ document.addEventListener("visibilitychange", () => {
   visible = !document.hidden;
   if (!visible) {
     video.reset();
+    $("#clip-video").pause();
     feed.removeAttribute("src");
   } else if ($("#pair").hidden) refresh();
 });
@@ -277,7 +281,11 @@ function render() {
   }
   if (modal.open && modal.dataset.event) {
     const updated = S.events.find((e) => e.id === +modal.dataset.event);
-    if (updated && JSON.stringify(updated) !== modal.dataset.entry) {
+    if (
+      updated &&
+      (JSON.stringify(updated) !== modal.dataset.entry ||
+        modal.dataset.clipRev !== String(S.recording.revision))
+    ) {
       const chosen = $("#modal [data-act=frame].primary")?.dataset.offset;
       showEvent(updated.id, chosen);
     }
@@ -290,6 +298,7 @@ function render() {
     loadLog(false, true).catch((e) => toast(e.message));
   }
   if (page === "device") renderDevice();
+  if (page === "recordings") archive.render(S);
 }
 function label(t) {
   return (
@@ -352,7 +361,8 @@ function renderLive() {
           "photo",
           "事件存储",
           cfg.days + " 天 · " + (cfg.shots ? "含图片" : "仅文字"),
-        ),
+        ) +
+        item("loop", "record", "循环录像", loopLabel(S)),
     );
     set(
       "#today",
@@ -398,6 +408,15 @@ function renderLive() {
     : low || fallback > Date.now()
       ? "实时 · 省流"
       : "实时";
+  $("#badge").classList.toggle("capturing", !!S.recording.current && cfg.loop);
+  if (cfg.loop)
+    $("#badge").textContent +=
+      " · " +
+      (S.recording.error
+        ? "录像暂停"
+        : S.recording.current
+          ? "录像中"
+          : "录像准备中");
   $("#clock").textContent = clock(S.now);
   $("#quality").textContent = online
     ? S.demo
@@ -761,7 +780,7 @@ function renderDevice() {
       mem("内存", m.memory) +
       mem("磁盘", m.disk) +
       bar(
-        "渲染与识别",
+        S.recording.current ? "渲染、识别与录像" : "渲染与识别",
         pct(m.render) + " · " + (m.rss ? size(m.rss) : "—"),
         m.render,
       ) +
@@ -813,7 +832,9 @@ function renderDevice() {
         "事件存储",
         cfg.days + " 天 · " + (cfg.shots ? "含图片" : "仅文字"),
       ) +
-      item("clear", "trash", "清空记录"),
+      item("loop", "record", "循环录像", loopLabel(S)) +
+      item("recordings", "history", "录像回看", S.recording.count + " 段") +
+      item("clear", "trash", "清空动态"),
   );
   $("#connections").hidden = S.demo;
   if (!S.demo)
@@ -871,6 +892,20 @@ function dialog(
 }
 const confirmAction = (title, note, submit, ok = "确认") =>
   dialog(title, `<p>${esc(note)}</p>`, submit, ok, false, true);
+const archive = recordings({
+  state: () => S,
+  apiRoot,
+  api,
+  send,
+  dialog,
+  confirmAction,
+  button,
+  options,
+  clock,
+  when,
+  set,
+  toast,
+});
 function showEvent(id, preferred) {
   const e = [...S.events, ...(page === "history" ? events : [])].find(
     (e) => e.id === id,
@@ -888,6 +923,8 @@ function showEvent(id, preferred) {
   );
   modal.dataset.event = id;
   modal.dataset.entry = JSON.stringify(e);
+  modal.dataset.clipRev = S.recording.revision;
+  archive.eventLink(e, modal);
   if (img)
     selectFrame(
       id,
@@ -1002,6 +1039,7 @@ function editZone(index) {
   canvas.onlostpointercapture = () => (start = null);
 }
 const actions = {
+  ...archive.actions,
   close: () => modal.close(),
   history: () => {
     $("#date").value = S.day;
@@ -1084,7 +1122,7 @@ const actions = {
     }
     dialog(
       "开启镜头",
-      `<label>开启时长<select name="minutes">${options({ 0: "直到手动关闭", 15: "15 分钟", 30: "30 分钟", 60: "1 小时", 120: "2 小时", 240: "4 小时", 480: "8 小时" }, 60)}</select></label><p>${S.demo ? "演示仅使用样图。" : S.settings.pace === "view" ? "仅直播，不记录动态。" : S.settings.shots ? "动态和事件图片将保存在本机。" : "仅记录文字动态，不保存画面。"}</p>`,
+      `<label>开启时长<select name="minutes">${options({ 0: "直到手动关闭", 15: "15 分钟", 30: "30 分钟", 60: "1 小时", 120: "2 小时", 240: "4 小时", 480: "8 小时" }, 60)}</select></label><p>${S.demo ? "演示仅使用样图。" : S.settings.loop ? "将同时开启循环录像，无声视频保存在设备上。关闭网页后仍会录像。" : S.settings.pace === "view" ? "仅直播，不记录动态。" : S.settings.shots ? "动态和事件图片将保存在本机。" : "仅记录文字动态，不保存画面。"}</p>`,
       (d) => send("power", { on: true, minutes: +d.minutes }),
       "开启",
     );
@@ -1136,11 +1174,11 @@ const actions = {
     ),
   clear: () =>
     confirmAction(
-      "清空所有记录？",
-      "全部日期的动态、收藏、事件图片和曲线将一起清空。保留识别档案与区域。",
+      "清空全部动态？",
+      "将删除全部日期的动态、收藏、事件图片和曲线。保留录像、识别档案与区域。",
       async () => {
         await send("events/clear", { confirm: true });
-        toast("记录已清空");
+        toast("动态已清空");
       },
       "全部清空",
     ),

@@ -20,6 +20,11 @@ done
 echo '4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186  seeu/models/nanodet.onnx' | sha256sum -c -
 /usr/bin/python3 -B -c 'import cv2, numpy, seeu.camera, seeu.server'
 for element in v4l2src appsink; do gst-inspect-1.0 "$element" >/dev/null; done
+for element in appsrc jpegparse videoconvert h264parse mp4mux jpegdec videoscale x264enc; do
+  if ! gst-inspect-1.0 "$element" >/dev/null 2>&1; then
+    echo "Optional loop recorder plugin missing: $element. Check GStreamer packages in README.md." >&2
+  fi
+done
 getent group video >/dev/null
 if ! id seeu &>/dev/null; then
   useradd --system --user-group --home-dir /var/lib/seeu --no-create-home --shell /usr/sbin/nologin seeu

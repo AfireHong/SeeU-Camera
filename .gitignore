@@ -59,6 +59,7 @@ credentials.json
 *.webp
 *.webm
 *.mp4
+*.part
 *.mov
 *.zip
 *.tar
@@ -67,6 +68,7 @@ credentials.json
 
 # The project only ships a generated demo and its reviewed UI screenshots.
 !seeu/sample.jpg
+!seeu/loop-sample.mp4
 !docs/live.png
 !docs/mobile.png
 !docs/history.png

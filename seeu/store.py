@@ -8,12 +8,16 @@ import time
 from datetime import date, datetime, timedelta
 
 KINDS = ("person", "cat", "dog")
+RECORDING_KEYS = ("loop", "loopMinutes", "loopGiB")
 DEFAULTS = dict(
     name="客厅",
     pace="auto",
     threshold=0.45,
     days=7,
     shots=False,
+    loop=False,
+    loopMinutes=1,
+    loopGiB=4,
     kinds=["person", "cat"],
     zones=[],
     quiet=None,
@@ -50,6 +54,14 @@ def validate(data):
         or not bounded(result["threshold"], 0.3, 0.85)
     ):
         raise ValueError("请检查保存期限与识别阈值")
+    if (
+        type(result["loop"]) is not bool
+        or type(result["loopMinutes"]) is not int
+        or result["loopMinutes"] not in (1, 3, 5)
+        or type(result["loopGiB"]) is not int
+        or result["loopGiB"] not in (1, 2, 4, 8, 16, 32, 64, 128)
+    ):
+        raise ValueError("请检查录像分段和容量")
     kinds = result["kinds"]
     if (
         not isinstance(kinds, list)
@@ -133,7 +145,7 @@ class Journal:
               photo INTEGER REFERENCES photos ON DELETE CASCADE,offset INTEGER,PRIMARY KEY(event,offset));
             CREATE INDEX IF NOT EXISTS by_photo ON frames(photo);
         """)
-        self.settings = validate(self.get("settings", {}))
+        self.settings = validate({**self.get("settings", {}), **self.get("recording", {})})
         self.revision = 0
         self.prune(time.time())
 
@@ -149,7 +161,14 @@ class Journal:
         if not isinstance(patch, dict):
             raise ValueError("请检查选项")
         settings = validate({**self.settings, **patch})
-        self.put("settings", settings)
+        # Older releases reject unknown fields in "settings". Keep rollbacks readable.
+        previous = {k: v for k, v in settings.items() if k not in RECORDING_KEYS}
+        recording = {k: settings[k] for k in RECORDING_KEYS}
+        with self.db:
+            self.db.executemany(
+                "INSERT OR REPLACE INTO config VALUES(?,?)",
+                [("settings", json.dumps(previous)), ("recording", json.dumps(recording))],
+            )
         self.settings = settings
         self.prune(time.time())
 

@@ -3,6 +3,8 @@
 import json
 import logging
 import mimetypes
+import os
+import re
 import socket
 import threading
 import time
@@ -21,6 +23,8 @@ ASSETS = (
     "index.html",
     "licenses.html",
     "app.js",
+    "recordings.js",
+    "recordings.css",
     "style.css",
     "invar.css",
     "invar-icons.js",
@@ -92,9 +96,15 @@ class Handler(BaseHTTPRequestHandler):
                 f"{COOKIE}={cookie}; Path={ROOT}; Max-Age={EXPIRY if cookie else 0}; HttpOnly; SameSite=Strict",
             )
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def do_GET(self):
+        self.handle_api(False)
+
+    def do_HEAD(self):
+        if urlsplit(self.path).path != ROOT + "recordings/file":
+            return self.send({}, 405)
         self.handle_api(False)
 
     def do_POST(self):
@@ -176,7 +186,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({"error": "需要配对"}, 401)
             else:
                 session = None
-                if not post and path == "live":
+                if path == "recordings" or path.startswith("recordings/"):
+                    result = None
+                elif not post and path == "live":
                     result = None
                 elif not post:
                     result = self.read(hub, path, query)
@@ -194,6 +206,25 @@ class Handler(BaseHTTPRequestHandler):
             result = {"ok": True}
         elif not post and path == "live":
             return self.live(hub)
+        elif path == "recordings" or path.startswith("recordings/"):
+            # Never hold the capture lock for filesystem operations or slow clients.
+            archive = hub.recorder.archive
+            if not post and path == "recordings":
+                result = archive.page(
+                    query.get("day", ""), query.get("before", ""), query.get("hour", "")
+                )
+            elif not post and path == "recordings/at":
+                result = {"clip": archive.at(float(query["t"]))}
+            elif not post and path == "recordings/file":
+                return self.clip(hub, query["id"], query.get("download") == "1")
+            elif post and path in ("recordings/delete", "recordings/clear"):
+                if body.get("confirm") is not True:
+                    raise ValueError()
+                if path == "recordings/clear":
+                    archive.clear()
+                else:
+                    archive.delete(body["id"])
+                result = {"ok": True}
         if result is None:
             self.send({"error": "内容不可用"}, 404)
         elif isinstance(result, bytes):
@@ -266,6 +297,59 @@ class Handler(BaseHTTPRequestHandler):
         else:
             return None
         return {"ok": True}
+
+    def clip(self, hub, key, download):
+        file = hub.recorder.archive.open(key)
+        if file is None:
+            return self.send({"error": "找不到这段录像"}, 404)
+        with file:
+            total = os.fstat(file.fileno()).st_size
+            requested = self.headers.get("Range")
+            start, end = 0, total - 1
+            if requested is not None:
+                match = re.fullmatch(r"bytes=([0-9]{0,19})-([0-9]{0,19})", requested.strip(), re.I)
+                if match and match[1]:
+                    start = int(match[1])
+                    if match[2]:
+                        end = min(end, int(match[2]))
+                elif match and match[2]:
+                    start = max(0, total - int(match[2]))
+                else:
+                    start = total
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{total}")
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+            remaining = end - start + 1
+            self.send_response(206 if requested is not None else 200)
+            if requested is not None:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(remaining))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            if download:
+                self.send_header("Content-Disposition", f'attachment; filename="SeeU-{key}.mp4"')
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            file.seek(start)
+            checked = time.monotonic()
+            while remaining > 0:
+                if not hub.demo and time.monotonic() - checked >= 2:
+                    with hub.lock:
+                        if not self.server.access.valid(self.token):
+                            return
+                    checked = time.monotonic()
+                chunk = file.read(min(65536, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
 
     def live(self, hub):
         with hub.lock:

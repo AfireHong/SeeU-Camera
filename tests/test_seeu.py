@@ -193,11 +193,11 @@ class ServiceTests(unittest.TestCase):
         self.headers = {"X-SeeU": "1", "Content-Type": "application/json"}
         self.cookie = ""
 
-    def request(self, path, data=None, status=200, headers=None):
+    def request(self, path, data=None, status=200, headers=None, method=None):
         c = http.client.HTTPConnection(*self.address, timeout=3)
         self.addCleanup(c.close)
         c.request(
-            "POST" if data is not None else "GET",
+            method or ("POST" if data is not None else "GET"),
             ROOT + path,
             json.dumps(data) if data is not None else None,
             {**self.headers, "Cookie": self.cookie, **(headers or {})},
@@ -207,7 +207,10 @@ class ServiceTests(unittest.TestCase):
         if cookie := response.getheader("Set-Cookie"):
             self.cookie = cookie.split(";")[0]
         value = response.read()
-        return value if response.getheader("Content-Type") == "image/jpeg" else json.loads(value)
+        self.response_headers = response.headers
+        if not value or response.getheader("Content-Type") in ("image/jpeg", "video/mp4"):
+            return value
+        return json.loads(value)
 
     def pair(self):
         code = pair_code(self.hub.db)
@@ -315,6 +318,96 @@ class ServiceTests(unittest.TestCase):
         self.request("snapshot.jpg", status=404)
         self.request("live", status=503)
         self.assertEqual(self.request("state")["status"], "off")
+
+    def add_clip(self):
+        archive = self.hub.recorder.archive
+        archive.prepare()
+        part = archive.directory / "seeu-1700000000000-0123abcd.part"
+        part.write_bytes(b"0123456789")
+        with patch("seeu.recording.RESERVE", 0):
+            archive.seal(part, 8000, 4096)
+        clip = archive.page()["items"][0]
+        return clip["id"], "recordings/file?id=" + clip["id"]
+
+    def test_recordings_need_pairing_and_cannot_be_fetched_as_assets(self):
+        key, path = self.add_clip()
+        self.pair()
+        token = self.request("integration", {"active": True})["token"]
+        for route in ("recordings", path, "recordings/at?t=1700000001"):
+            self.request(route, status=401, headers={"Cookie": ""})
+            self.request(
+                route, status=401, headers={"Cookie": "", "Authorization": "Bearer " + token}
+            )
+        self.request(path, status=401, headers={"Cookie": ""}, method="HEAD")
+        self.request("recordings/delete", {"confirm": True, "id": key}, 401, headers={"Cookie": ""})
+        self.request(
+            "recordings/clear", {"confirm": True}, 403, headers={"Origin": "https://other.invalid"}
+        )
+        self.request("recordings/file?id=..%2Factivity.sqlite", status=404)
+        self.request("recordings/at?t=nan", status=400)
+        self.request("recordings?day=invalid", status=400)
+        self.request("recordings?hour=24", status=400)
+        self.request("recordings/at?t=1700000010")
+        self.assertIsNone(self.request("recordings/at?t=1700000008")["clip"])
+        self.assertEqual(self.request("recordings/at?t=1700000001")["clip"]["id"], key)
+        for url in ("/loop-sample.mp4", f"/recordings/seeu-{key}.mp4"):
+            c = http.client.HTTPConnection(*self.address, timeout=3)
+            self.addCleanup(c.close)
+            c.request("GET", url)
+            self.assertEqual(c.getresponse().status, 404)
+        self.assertFalse(self.started.is_set())
+
+    def test_mp4_range_seek_and_download(self):
+        self.pair()
+        key, path = self.add_clip()
+        self.assertEqual(self.request(path, method="HEAD"), b"")
+        self.assertEqual(self.response_headers["Content-Length"], "10")
+        self.assertEqual(self.response_headers["Accept-Ranges"], "bytes")
+        self.assertEqual(self.response_headers["Content-Type"], "video/mp4")
+        self.assertEqual(self.response_headers["Cache-Control"], "no-store")
+        self.assertEqual(self.request(path + "&download=1"), b"0123456789")
+        self.assertIn(f"SeeU-{key}.mp4", self.response_headers["Content-Disposition"])
+        for value, content, span in (
+            ("0-1", b"01", "0-1"),
+            ("5-", b"56789", "5-9"),
+            ("-4", b"6789", "6-9"),
+            ("7-100", b"789", "7-9"),
+            ("-20", b"0123456789", "0-9"),
+        ):
+            self.assertEqual(
+                self.request(path, status=206, headers={"Range": "bytes=" + value}), content
+            )
+            self.assertEqual(self.response_headers["Content-Range"], "bytes " + span + "/10")
+        for value in (
+            "",
+            "bytes=-",
+            "bytes=-0",
+            "items=1-3",
+            "bytes=20-",
+            "bytes=3-1",
+            "bytes=1-2,4-5",
+        ):
+            self.assertFalse(self.request(path, status=416, headers={"Range": value}))
+            self.assertEqual(self.response_headers["Content-Range"], "bytes */10")
+        self.request("logout", {})
+        self.request(path, status=401, headers={"Range": "bytes=0-1"})
+
+    def test_archive_and_event_deletion_are_independent(self):
+        self.pair()
+        key, path = self.add_clip()
+        self.request("events/clear", {"confirm": True})
+        self.assertEqual(self.request("state")["recording"]["count"], 1)
+        self.request("recordings/delete", {"id": key}, 400)
+        self.request("recordings/clear", {"confirm": 1}, 400)
+        self.request("recordings/delete", {"id": "../activity.sqlite", "confirm": True}, 400)
+        self.request("recordings/delete", {"id": key, "confirm": True})
+        self.request(path, status=404)
+        self.assertEqual(self.request("recordings")["items"], [])
+        self.hub.db.add(time.time(), "enter")
+        self.add_clip()
+        self.request("recordings/clear", {"confirm": True})
+        self.assertEqual(len(self.request("events")["items"]), 1)
+        self.assertEqual(self.request("state")["recording"]["bytes"], 0)
 
     def test_private_hours_force_off_without_auto_resume(self):
         self.pair()

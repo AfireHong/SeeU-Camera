@@ -15,6 +15,7 @@ REVIEWED = {
     "docs/live.png": "c16e18b5c904d7c7aedbfd7e6367139cf767673813b2b020270b2779dc47f31e",
     "docs/mobile.png": "59ce9c500dd5ccc211693cd44aea1ff40783d4de18af6861c5e5e75509fed72a",
     "seeu/sample.jpg": "f631c02209e65cfea1f21a06ef0980ab8669d652aa6d23f100c0e7a4398e8dfa",
+    "seeu/loop-sample.mp4": "44109645d051080bbc14cb15b34d0c0415ba6f196256685dac641007ddd5943e",
     "seeu/models/nanodet.onnx": "4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186",
     "seeu/web/InterVariable.woff2": "d83a742b24f62473b562d424476bafc5ee39d499e32e0c69651880081e5a2aa0",
 }

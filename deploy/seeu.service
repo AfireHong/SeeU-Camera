@@ -32,6 +32,9 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 DevicePolicy=closed
 DeviceAllow=char-video4linux rw
+DeviceAllow=/dev/mpp_service rw
+DeviceAllow=/dev/rga rw
+DeviceAllow=/dev/dma_heap/system rw
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes
 LockPersonality=yes
@@ -42,7 +45,8 @@ MemoryMax=512M
 TasksMax=96
 Restart=on-failure
 RestartSec=4
-TimeoutStopSec=8
+KillMode=mixed
+TimeoutStopSec=12
 
 [Install]
 WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 import argparse
 import os
+import signal
 from pathlib import Path
 
 from .access import pair_code
@@ -33,6 +34,7 @@ def main():
         print(pair_code(hub.db, args.ttl))
         return
     with Server(("127.0.0.1" if args.demo else args.host, args.port), hub) as httpd:
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         hub.run()
         print(
             "SeeU",
@@ -45,7 +47,7 @@ def main():
         except KeyboardInterrupt:
             pass
         finally:
-            hub.power(False, 0)
+            hub.shutdown()
 
 
 if __name__ == "__main__":

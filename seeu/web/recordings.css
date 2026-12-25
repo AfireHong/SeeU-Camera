@@ -1,0 +1,264 @@
+/* Playback stays in the journal. Live capture and the MP4 player never share a media element. */
+#badge.capturing::before {
+  background: #ff6361;
+}
+.clip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(306px, 30vw, 400px);
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.clip-grid .column {
+  gap: 14px;
+}
+.playback {
+  padding: 0;
+  overflow: hidden;
+}
+.clip-screen {
+  aspect-ratio: 16 / 9;
+  background: var(--well);
+  position: relative;
+  overflow: hidden;
+}
+#clip-video,
+#clip-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#clip-video {
+  background: #101010;
+  object-fit: contain;
+}
+#clip-placeholder {
+  display: flex;
+  flex-flow: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink2);
+}
+#clip-placeholder .ico {
+  width: 32px;
+  height: 32px;
+  color: var(--ink3);
+}
+#clip-placeholder button {
+  color: var(--ink);
+}
+#clip-details {
+  padding: 12px var(--pad);
+}
+#clip-title,
+#clip-list strong,
+#clip-info,
+#clip-usage {
+  font-variant-numeric: tabular-nums;
+}
+#clip-download {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control);
+  padding-inline: 10px;
+  border-radius: var(--button-radius);
+  background: var(--pill);
+  font-weight: 500;
+}
+#clip-error {
+  padding: 0 var(--pad) 12px;
+}
+#clip-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#clip-state.capturing:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.clip-meter {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--pill);
+  overflow: hidden;
+  margin: 12px 0 6px;
+}
+.clip-meter i {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+.clip-filters {
+  margin-bottom: 12px;
+}
+.clip-date {
+  position: relative;
+  flex: 1.5;
+  justify-content: center;
+  height: var(--control);
+  border: 1px solid var(--rim);
+  border-radius: var(--button-radius);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.clip-date > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  --icon: 16px;
+}
+.clip-date input#clip-day {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+}
+.clip-date:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.capacity-warning {
+  color: var(--danger);
+}
+#clip-hour {
+  flex: 1;
+}
+#clip-list {
+  max-height: max(280px, calc(100dvh - 246px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+#clip-list .item {
+  margin: 0;
+  padding: 10px 12px;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#clip-list .item:focus-visible {
+  outline-offset: -2px;
+}
+#clip-list .item[aria-pressed="true"] {
+  background: var(--well);
+}
+#clip-list .empty {
+  min-height: 100px;
+}
+#clip-pages {
+  padding-top: 8px;
+}
+@media (max-width: 919px) {
+  .clip-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 739px) {
+  #history .heading .row button {
+    padding-inline: 12px;
+  }
+  .playback {
+    border-radius: 0;
+  }
+  .clip-screen {
+    border-radius: 20px;
+  }
+  #clip-details {
+    padding: 12px 4px 0;
+  }
+  #clip-info {
+    display: block;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  #clip-details .row {
+    gap: 2px;
+  }
+  #clip-download {
+    font-size: 15px;
+    padding-inline: 14px;
+    --icon: 18px;
+  }
+  .clip-status {
+    padding: 14px 16px;
+    background: var(--well);
+  }
+  .clip-status .row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .clip-meter {
+    margin-top: 10px;
+    background: var(--rim-grid);
+  }
+  .clip-filters {
+    padding-inline: 4px;
+    margin-bottom: 8px;
+  }
+  .clip-date {
+    background: var(--well);
+    border: 0;
+  }
+  .clip-date,
+  #clip-hour {
+    height: 44px;
+    padding-inline: 10px;
+    font-size: 16px;
+  }
+  #clip-list {
+    max-height: 56dvh;
+  }
+  #clip-list .item {
+    border-radius: 16px;
+    font-size: 16px;
+  }
+  #clip-pages button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 419px) {
+  #history .heading button .ico {
+    display: none;
+  }
+  #clip-download {
+    gap: 0;
+    padding-inline: 12px;
+  }
+  #clip-download .ico {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .clip-date {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+  #history .heading .row button {
+    padding-inline: 10px;
+  }
+  #recordings .heading .title .icon {
+    width: 28px;
+  }
+  #recordings .heading h1 {
+    font-size: 21px;
+  }
+  #clip-title {
+    font-size: 15px;
+  }
+  #clip-info {
+    font-size: 11px;
+  }
+  .clip-filters {
+    gap: 4px;
+  }
+}

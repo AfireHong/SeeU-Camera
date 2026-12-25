@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Turn a USB webcam and a low-cost ROCK 2A into a home camera that works offline.** SeeU streams video, detects people, cats, and dogs, and keeps an activity log on the board. Open it in a browser on your local network. No cloud account or subscription is required.
+**Turn a USB webcam and a low-cost ROCK 2A into a home camera that works offline.** SeeU streams video, detects people, cats, and dogs, and keeps an activity log on the board. Enable local loop recording to replay what happened around an event. Open SeeU in a browser on your LAN. No cloud account or subscription is required.
 
 [Why SeeU](#why-seeu) · [Try the demo](#try-the-demo) · [Install on a ROCK 2A](#install-on-a-rock-2a) · [Everyday use](#everyday-use) · [Data and privacy](#data-and-privacy) · [Development](#development) · [License](#license)
 
@@ -27,6 +27,8 @@ Open [http://127.0.0.1:8890/](http://127.0.0.1:8890/) on the same computer. The 
 
 The demo listens only on the loopback address. The cat image is AI-generated, and the box comes from running the detector on that image. Events and device metrics are simulated. The demo uses an in-memory database, leaves real device profiles untouched, and discards changes when you press `Ctrl+C`.
 
+To try playback, open **设备 → 循环录像**, check **随镜头自动录像** and save. After eight seconds, open **足迹 → 录像**. The demo reuses a silent MP4 made from the sample image and keeps the last six entries in memory.
+
 ## Install on a ROCK 2A
 
 | Component | Tested setup |
@@ -45,7 +47,7 @@ sudo apt-get update
 sudo apt-get install -y python3-opencv python3-numpy python3-gi \
   gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-tools \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-  v4l-utils
+  gstreamer1.0-plugins-ugly v4l-utils
 v4l2-ctl --device=/dev/video0 --list-formats-ext
 ```
 
@@ -67,7 +69,7 @@ The installer verifies the model and starts `seeu.service` under a dedicated `se
 2. Enter the single-use code from the terminal and select **配对** (Pair). The code expires after 10 minutes by default. Generating a new code invalidates the previous one.
 3. Select **开启镜头** (start camera) and choose a duration. The default is one hour. To pair another browser, use **设备 → 添加设备** (Device → Add device).
 
-**Closing the tab only disconnects that viewer.** Select **关闭镜头** (stop camera) to stop capture and detection for everyone. On the board, `sudo seeuctl off` restarts the service with capture off.
+**Closing the tab only disconnects that viewer.** Select **关闭镜头** (stop camera) to stop capture, detection, and loop recording for everyone. On the board, `sudo seeuctl off` restarts the service with capture off.
 
 ## Everyday use
 
@@ -91,6 +93,14 @@ The installer verifies the model and starts `seeu.service` under a dedicated `se
 - **Zones and clips** — Set up to six zones, each with a dwell time from five seconds to one hour. Supported browsers can save silent clips up to two minutes long.
 - **Recognition limits** — SeeU matches labels by appearance. Clothing, lighting, and occlusion can cause mistakes. Use **认错了** (wrong match) to unlink the current track. Movement and dwell events are estimates from tracking. Being near a food bowl does not prove that a pet has eaten.
 
+### Loop recording on the board
+
+1. Open **设备 → 循环录像** (Device → Loop recording). Check **随镜头自动录像**, choose 1, 3, or 5 minutes per file and a storage limit from 1 to 128 GiB, then save. Recording is off by default. The initial settings are one minute and 4 GiB.
+2. Start the camera. If it is already on, recording starts when you save. Choose **直到手动关闭** to run without a timer. The board keeps recording when you close the browser. A timer or privacy period still stops the camera.
+3. Open **足迹 → 录像** (Activity → Recordings) to filter completed videos by date and hour, seek, download, or delete. If a recording covers an event, **回看当时录像** jumps to up to two seconds before it. Save important files before they rotate out.
+
+The [recorder](seeu/recording.py) writes silent H.264 MP4 files from the same webcam feed. Compatible Rockchip MPP plugins support 1080p at up to 15 fps. The software fallback uses `x264enc` at 960 × 540 and up to 5 fps. After a minute of saved footage, the settings panel estimates retention from actual file sizes and available space. See the [storage and recovery notes](docs/operations.md#循环录像).
+
 ### Live video and detection speed
 
 [GStreamer](seeu/camera.py) captures MJPEG once for up to six concurrent live streams. Each browser draws its own boxes. [OpenCV](seeu/vision.py) runs NanoDet on sampled frames. The default mode samples less often when the scene is still and no targets are present. The [tracker](seeu/tracking.py) turns tracks into events stored in [SQLite on the board](seeu/store.py).
@@ -102,7 +112,8 @@ On a 4 GB ROCK 2A with a two-core CPU quota, a synthetic 1080p feed yielded abou
 - **Network access.** SeeU uses unencrypted HTTP on the LAN. Use a trusted network and keep the port off the public internet. All paired browsers have administrator access. For automation, enable the separate [read-only Home Assistant endpoint](docs/home-assistant.md).
 - **Retention.** By default, SeeU logs events as text for seven days and saves no footage. Choose 1, 3, 7, 14, or 30 days, with a maximum of 20,000 events. Starred events follow the same limits.
 - **Optional images.** SeeU can save a frame before, during, and after each event. The database holds at most 1,500 images of up to 128 KiB each. That caps image data at 187.5 MiB. Database indexes, logs, and other data take additional space.
-- **Names and history.** SQLite stores names and appearance features locally. **清空记录** (clear history) removes events, images, stars, and charts while keeping profiles and zones. Deleting a profile removes its name from past events. Manage downloaded pictures, clips, and CSVs on the device that saved them.
+- **Video storage.** The board removes the oldest completed videos to stay within the quota, reserve 1 GiB of free space, and keep at most 10,000 segments. It pauses recording if it cannot maintain the reserve. Disabling recording keeps existing files. The trash button at the top of the recordings page clears all completed segments across dates, leaving an active segment and the activity log intact.
+- **Names and history.** SQLite stores names and appearance features locally. **清空动态** (clear activity) removes events, images, stars, and charts while keeping videos, profiles, and zones. Deleting a profile removes its name from past events. Manage downloaded pictures, clips, and CSVs on the device that saved them.
 - **Automatic shutoff.** Capture stops on reboot, when the timer expires, or when daily privacy hours begin. It stays off until you start it again.
 
 ## Development
@@ -117,6 +128,7 @@ python3 -m unittest discover
 | --- | --- |
 | Benchmark the sample image | `python3 -m scripts.benchmark` with OpenCV and NumPy |
 | Test capture, detection, zone events, and shutdown on the board | `python3 -m scripts.verify_board` with a synthetic GStreamer source |
+| Test loop recording without a viewer, segment rotation, and playback metadata | `python3 -m scripts.verify_recording` with a synthetic stream on the board |
 | Check staged files and the next commit’s email addresses | `python3 -m scripts.check_privacy --identity` and the [pre-commit guide](docs/operations.md#提交前检查) |
 | Test desktop controls, touch gestures, and downloads | [Chromium and WebKit tests](docs/operations.md#浏览器回归) |
 | Manage the service, troubleshoot connections, or restore data | [Operations guide](docs/operations.md#目录与恢复) |

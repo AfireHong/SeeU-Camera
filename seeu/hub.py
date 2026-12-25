@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .metrics import Metrics
+from .recording import Recorder
 from .store import Journal, quiet_now
 from .tracking import Tracker
 
@@ -32,11 +33,14 @@ class Hub:
         self.db = Journal(":memory:" if demo else directory / "activity.sqlite")
         self.tracker = Tracker(self.db)
         self.metrics = Metrics(directory)
+        self.recorder = Recorder(None if demo else directory / "recordings")
         self.lock = threading.Condition(threading.RLock())
         self.power_lock = threading.Lock()
         self.running = False
         self.capture_thread = None
         self.stop = threading.Event()
+        self.exiting = threading.Event()
+        self.threads = []
         self.sequence = 0
         self.stream_id = 0
         self.generation = 0
@@ -114,6 +118,8 @@ class Hub:
             raise ValueError("请选择有效时长")
         with self.power_lock:
             with self.lock:
+                if enabled and self.exiting.is_set():
+                    raise ValueError("服务关闭中")
                 if enabled and quiet_now(self.db.settings["quiet"], time.time()):
                     raise ValueError("隐私时段内不可开启")
                 if enabled and self.running:
@@ -137,6 +143,7 @@ class Hub:
                         self.capture_thread.start()
                     return
                 self.stop.set()
+                self.recorder.cut()
             if self.capture_thread:
                 self.capture_thread.join(timeout=2)
                 if self.capture_thread.is_alive():
@@ -190,6 +197,7 @@ class Hub:
                     if stop.is_set():
                         break
                     self.error = "未收到画面，正在重连"
+                    self.recorder.cut()
                     self.frame = None
                     self.stream_id += 1
                     self.generation += 1
@@ -203,6 +211,12 @@ class Hub:
             if stop.is_set() or not self.running:
                 return
             now = time.monotonic()
+            cfg = self.db.settings
+            if (self.deadline and now >= self.deadline) or quiet_now(cfg["quiet"], time.time()):
+                # A frame can race the once-a-second shutdown check.
+                return
+            if cfg["loop"]:
+                self.recorder.submit(data, now, cfg)
             self.last = now
             self.frame = data
             self.error = ""
@@ -227,15 +241,20 @@ class Hub:
         last_motion = 0
         gray = None
         last_gen = -1
-        while True:
+        while not self.exiting.is_set():
             with self.lock:
                 self.lock.wait_for(
                     lambda seq=seq: (
-                        self.current()
-                        and self.db.settings["pace"] != "view"
-                        and self.sequence != seq
+                        self.exiting.is_set()
+                        or (
+                            self.current()
+                            and self.db.settings["pace"] != "view"
+                            and self.sequence != seq
+                        )
                     )
                 )
+                if self.exiting.is_set():
+                    return
                 if last_gen == self.generation and time.monotonic() < next_at:
                     self.lock.wait(timeout=min(next_at - time.monotonic(), 0.5))
                     continue
@@ -290,7 +309,7 @@ class Hub:
                 with self.lock:
                     if gen == self.generation:
                         self.vision_error = True
-                time.sleep(3)
+                self.exiting.wait(3)
             finally:
                 # The wait above can last overnight after the shutter closes.
                 frame = img = objects = jpg = None
@@ -318,6 +337,8 @@ class Hub:
             old = self.db.settings
             self.db.configure(patch)
             new = self.db.settings
+            if any(new[key] != old[key] for key in ("loop", "loopMinutes", "loopGiB")):
+                self.recorder.cut()
             self.generation += 1
             if old["zones"] != new["zones"]:
                 for t in self.tracker.tracks.values():
@@ -347,6 +368,8 @@ class Hub:
                 (self.deadline and time.monotonic() >= self.deadline)
                 or quiet_now(self.db.settings["quiet"], now)
             )
+            if self.demo and self.running and not shut and self.db.settings["loop"]:
+                self.recorder.submit(self.demo_frame, time.monotonic(), self.db.settings)
             if self.demo and self.running and self.tracker.tracks:
                 t = next(iter(self.tracker.tracks.values()))
                 self.tracker.update([(t.kind, t.box, t.score, t.features)], now)
@@ -355,23 +378,34 @@ class Hub:
 
     def monitor(self):
         prune = 0
-        while True:
+        while not self.exiting.is_set():
             try:
                 self.tick()
                 if not self.demo:
-                    self.metrics.sample()
+                    self.metrics.sample(self.recorder.pid)
                 if time.monotonic() > prune:
                     with self.lock:
                         self.db.prune(time.time())
                     prune = time.monotonic() + 300
             except Exception:
                 logging.exception("Monitor error")
-            time.sleep(1)
+            self.exiting.wait(1)
 
     def run(self):
-        threading.Thread(target=self.monitor, daemon=True).start()
-        if not self.demo:
-            threading.Thread(target=self.analyze, daemon=True).start()
+        for task in [self.monitor] if self.demo else [self.monitor, self.analyze]:
+            thread = threading.Thread(target=task, daemon=True)
+            self.threads.append(thread)
+            thread.start()
+
+    def shutdown(self):
+        # Do not exit mid-inference or send SIGTERM to a child finalizing an MP4.
+        self.exiting.set()
+        try:
+            self.power(False, 0)
+        finally:
+            self.recorder.drain(6)
+            for thread in self.threads:
+                thread.join(timeout=1.5)
 
     def state(self):
         now = time.time()
@@ -410,6 +444,7 @@ class Hub:
             stream=self.stream_id,
             demo=self.demo,
             settings=self.db.settings,
+            recording=self.recorder.status(),
             status=status,
             quiet=quiet_now(self.db.settings["quiet"], now),
             error=self.error,

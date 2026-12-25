@@ -190,6 +190,8 @@ function setupCommands(invoke, search) {
     ["scan", "识别设置", () => invoke("detection")],
     ["lock", "每日隐私时段", () => invoke("quiet")],
     ["photo", "事件存储", () => invoke("storage")],
+    ["record", "录像回看", () => invoke("recordings")],
+    ["server", "循环录像", () => invoke("loop")],
     ["edit", "更改相机名称", () => invoke("renameRoom")],
   ];
   let rows = [],

@@ -108,7 +108,7 @@ def verify(root):
             "PASS · pairing, UVC-free GStreamer, MJPEG, NanoDet, zone, rename, images, shutter, erase"
         )
     finally:
-        hub.power(False, 0)
+        hub.shutdown()
         server.shutdown()
         server.server_close()
 
